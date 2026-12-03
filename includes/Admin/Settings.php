@@ -12,9 +12,14 @@ namespace WC\SmoothGenerator\Admin;
  */
 class Settings {
 
-	const DEFAULT_NUM_PRODUCTS = 10;
-	const DEFAULT_NUM_ORDERS   = 10;
-	const DEFAULT_NUM_BOOKINGS = 10;
+	const DEFAULT_NUM_PRODUCTS  = 10;
+	const DEFAULT_NUM_ORDERS    = 10;
+	const DEFAULT_NUM_BOOKINGS  = 10;
+	const DEFAULT_NUM_CUSTOMERS = 10;
+	const DEFAULT_NUM_COUPONS   = 10;
+	const DEFAULT_COUPON_MIN    = 5;
+	const DEFAULT_COUPON_MAX    = 100;
+	const DEFAULT_NUM_TERMS     = 10;
 
 	/**
 	 *  Set up hooks.
@@ -317,6 +322,18 @@ class Settings {
 		?>
 		<h2>Generate products</h2>
 		<p>
+			<label for="generate_products_input" class="screen-reader-text">Number of products to generate</label>
+			<input
+				id="generate_products_input"
+				type="number"
+				name="num_products_to_generate"
+				value="<?php echo esc_attr( self::DEFAULT_NUM_PRODUCTS ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<?php self::generate_button( 'generate_products', $disabled ); ?>
+		</p>
+		<p>
 			<label for="products_type">Product type</label>
 			<select
 				id="products_type"
@@ -340,18 +357,6 @@ class Settings {
 				<?php disabled( $disabled ); ?>
 			/>
 			<label for="products_use_existing_terms">Only use existing categories and tags</label>
-		</p>
-		<p>
-			<label for="generate_products_input" class="screen-reader-text">Number of products to generate</label>
-			<input
-				id="generate_products_input"
-				type="number"
-				name="num_products_to_generate"
-				value="<?php echo esc_attr( self::DEFAULT_NUM_PRODUCTS ); ?>"
-				min="1"
-				<?php disabled( $disabled ); ?>
-			/>
-			<?php self::generate_button( 'generate_products', $disabled ); ?>
 		</p>
 		<?php
 	}
@@ -413,6 +418,18 @@ class Settings {
 		?>
 		<h2>Generate orders</h2>
 		<p>
+			<label for="generate_orders_input" class="screen-reader-text">Number of orders to generate</label>
+			<input
+				id="generate_orders_input"
+				type="number"
+				name="num_orders_to_generate"
+				value="<?php echo esc_attr( self::DEFAULT_NUM_ORDERS ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<?php self::generate_button( 'generate_orders', $disabled ); ?>
+		</p>
+		<p>
 			<label for="orders_status">Order status</label>
 			<select
 				id="orders_status"
@@ -453,6 +470,7 @@ class Settings {
 				class="small-text smoothgenerator-control"
 				<?php disabled( $disabled ); ?>
 			/>
+			<span class="description">Exact when the order status is Completed. With Mixed, each completed order is refunded at roughly this rate.</span>
 		</p>
 		<p>
 			<input
@@ -464,18 +482,6 @@ class Settings {
 				<?php disabled( $disabled ); ?>
 			/>
 			<label for="orders_skip_order_attribution">Skip order attribution data</label>
-		</p>
-		<p>
-			<label for="generate_orders_input" class="screen-reader-text">Number of orders to generate</label>
-			<input
-				id="generate_orders_input"
-				type="number"
-				name="num_orders_to_generate"
-				value="<?php echo esc_attr( self::DEFAULT_NUM_ORDERS ); ?>"
-				min="1"
-				<?php disabled( $disabled ); ?>
-			/>
-			<?php self::generate_button( 'generate_orders', $disabled ); ?>
 		</p>
 		<?php
 	}
@@ -982,15 +988,6 @@ class Settings {
 
 		return $args;
 	}
-
-	/**
-	 * Defaults for the customers, coupons, and terms sections.
-	 */
-	const DEFAULT_NUM_CUSTOMERS = 10;
-	const DEFAULT_NUM_COUPONS   = 10;
-	const DEFAULT_COUPON_MIN    = 5;
-	const DEFAULT_COUPON_MAX    = 100;
-	const DEFAULT_NUM_TERMS     = 10;
 
 	/**
 	 * Render a "Generate" submit button.
