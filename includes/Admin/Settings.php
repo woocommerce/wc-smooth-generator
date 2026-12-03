@@ -45,8 +45,7 @@ class Settings {
 	public static function render_admin_page() {
 		$current_job = self::get_current_job();
 
-		$generate_button_atts = $current_job instanceof AsyncJob ? array( 'disabled' => true ) : array();
-		$cancel_button_atts   = ! $current_job instanceof AsyncJob ? array( 'disabled' => true ) : array();
+		$cancel_button_atts = ! $current_job instanceof AsyncJob ? array( 'disabled' => true ) : array();
 
 		?>
 		<h1>WooCommerce Smooth Generator</h1>
@@ -90,77 +89,16 @@ class Settings {
 
 		<form method="post">
 			<?php wp_nonce_field( 'generate', 'smoothgenerator_nonce' ); ?>
-			<h2>Generate products</h2>
-			<p>
-				<label for="generate_products_input" class="screen-reader-text">Number of products to generate</label>
-				<input
-					id="generate_products_input"
-					type="number"
-					name="num_products_to_generate"
-					value="<?php echo esc_attr( self::DEFAULT_NUM_PRODUCTS ); ?>"
-					min="1"
-					<?php disabled( $current_job instanceof AsyncJob ); ?>
-				/>
-				<?php
-				submit_button(
-					'Generate',
-					'primary',
-					'generate_products',
-					false,
-					$generate_button_atts
-				);
-				?>
-			</p>
+			<?php
+			$disabled = $current_job instanceof AsyncJob;
 
-			<h2>Generate orders</h2>
-			<p>
-				<label for="generate_orders_input" class="screen-reader-text">Number of orders to generate</label>
-				<input
-					id="generate_orders_input"
-					type="number"
-					name="num_orders_to_generate"
-					value="<?php echo esc_attr( self::DEFAULT_NUM_ORDERS ); ?>"
-					min="1"
-					<?php disabled( $current_job instanceof AsyncJob ); ?>
-				/>
-				<?php
-				submit_button(
-					'Generate',
-					'primary',
-					'generate_orders',
-					false,
-					$generate_button_atts
-				);
-				?>
-			</p>
-
-			<h2>Generate bookings</h2>
-			<?php if ( \WC\SmoothGenerator\Generator\Booking::is_bookings_active() ) : ?>
-			<p>
-				<label for="generate_bookings_input" class="screen-reader-text">Number of bookings to generate</label>
-				<input
-					id="generate_bookings_input"
-					type="number"
-					name="num_bookings_to_generate"
-					value="<?php echo esc_attr( self::DEFAULT_NUM_BOOKINGS ); ?>"
-					min="1"
-					<?php disabled( $current_job instanceof AsyncJob ); ?>
-				/>
-				<?php
-				submit_button(
-					'Generate',
-					'primary',
-					'generate_bookings',
-					false,
-					$generate_button_atts
-				);
-				?>
-			</p>
-			<?php else : ?>
-			<p class="description" style="color: #d63638;">
-				WooCommerce Bookings extension is not active. Install and activate it to generate bookings.
-			</p>
-			<?php endif; ?>
+			self::render_products_section( $disabled );
+			self::render_orders_section( $disabled );
+			self::render_bookings_section( $disabled );
+			self::render_customers_section( $disabled );
+			self::render_coupons_section( $disabled );
+			self::render_terms_section( $disabled );
+			?>
 
 			<h2>Advanced Options</h2>
 			<p>
@@ -239,7 +177,7 @@ class Settings {
 			( function( $ ) {
 				const $document = $( document );
 				const $progress = $( '#smoothgenerator-progress-bar' );
-				const $controls = $( '[id^="generate_"], #use_date_range, #date_range_inputs input' );
+				const $controls = $( '[id^="generate_"], .smoothgenerator-control, #use_date_range, #date_range_inputs input' );
 				const $cancel   = $( '#cancel_job' );
 
 				$document.on( 'ready', function () {
@@ -309,32 +247,234 @@ class Settings {
 	}
 
 	/**
+	 * Generator slugs that can be started from the admin screen, in display order.
+	 */
+	const GENERATORS = array( 'products', 'orders', 'bookings', 'customers', 'coupons', 'terms' );
+
+	/**
 	 * Process the generation.
 	 */
 	public static function process_page_submit() {
-		$args = array();
-		
-		if ( ! empty( $_POST['use_date_range'] ) ) {
-			$args['date-start'] = sanitize_text_field( $_POST['start_date'] );
-			$args['date-end'] = sanitize_text_field( $_POST['end_date'] );
-		}
-
-		if ( ! empty( $_POST['generate_products'] ) && ! empty( $_POST['num_products_to_generate'] ) ) {
-			check_admin_referer( 'generate', 'smoothgenerator_nonce' );
-			$num_to_generate = absint( $_POST['num_products_to_generate'] );
-			BatchProcessor::create_new_job( 'products', $num_to_generate, $args );
-		} else if ( ! empty( $_POST['generate_orders'] ) && ! empty( $_POST['num_orders_to_generate'] ) ) {
-			check_admin_referer( 'generate', 'smoothgenerator_nonce' );
-			$num_to_generate = absint( $_POST['num_orders_to_generate'] );
-			BatchProcessor::create_new_job( 'orders', $num_to_generate, $args );
-		} elseif ( ! empty( $_POST['generate_bookings'] ) && ! empty( $_POST['num_bookings_to_generate'] ) ) {
-			check_admin_referer( 'generate', 'smoothgenerator_nonce' );
-			$num_to_generate = absint( $_POST['num_bookings_to_generate'] );
-			BatchProcessor::create_new_job( 'bookings', $num_to_generate, $args );
-		} else if ( ! empty( $_POST['cancel_job'] ) ) {
+		if ( ! empty( $_POST['cancel_job'] ) ) {
 			check_admin_referer( 'generate', 'smoothgenerator_nonce' );
 			BatchProcessor::delete_current_job();
+			return;
 		}
+
+		foreach ( self::GENERATORS as $slug ) {
+			if ( empty( $_POST[ "generate_{$slug}" ] ) || empty( $_POST[ "num_{$slug}_to_generate" ] ) ) {
+				continue;
+			}
+
+			check_admin_referer( 'generate', 'smoothgenerator_nonce' );
+
+			$num_to_generate = absint( $_POST[ "num_{$slug}_to_generate" ] );
+			$args            = array_merge( self::get_date_range_args(), self::get_generator_args( $slug ) );
+
+			BatchProcessor::create_new_job( $slug, $num_to_generate, $args );
+			return;
+		}
+	}
+
+	/**
+	 * Get the shared date range args from the submitted form, if the date range is enabled.
+	 *
+	 * @return array
+	 */
+	protected static function get_date_range_args() {
+		$args = array();
+
+		// Nonce is verified in process_page_submit() before this is used.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		if ( ! empty( $_POST['use_date_range'] ) ) {
+			$args['date-start'] = sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) );
+			$args['date-end']   = sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) );
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		return $args;
+	}
+
+	/**
+	 * Get the generator-specific args from the submitted form.
+	 *
+	 * @param string $slug The generator slug.
+	 *
+	 * @return array
+	 */
+	protected static function get_generator_args( string $slug ) {
+		$method = "get_{$slug}_args";
+
+		return method_exists( __CLASS__, $method ) ? self::$method() : array();
+	}
+
+	/**
+	 * Products: render the form section.
+	 *
+	 * @param bool $disabled Whether a job is running and the controls should be disabled.
+	 */
+	protected static function render_products_section( bool $disabled ) {
+		?>
+		<h2>Generate products</h2>
+		<p>
+			<label for="generate_products_input" class="screen-reader-text">Number of products to generate</label>
+			<input
+				id="generate_products_input"
+				type="number"
+				name="num_products_to_generate"
+				value="<?php echo esc_attr( self::DEFAULT_NUM_PRODUCTS ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<?php self::generate_button( 'generate_products', $disabled ); ?>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Products: get args from the submitted form.
+	 *
+	 * @return array
+	 */
+	protected static function get_products_args() {
+		return array();
+	}
+
+	/**
+	 * Orders: render the form section.
+	 *
+	 * @param bool $disabled Whether a job is running and the controls should be disabled.
+	 */
+	protected static function render_orders_section( bool $disabled ) {
+		?>
+		<h2>Generate orders</h2>
+		<p>
+			<label for="generate_orders_input" class="screen-reader-text">Number of orders to generate</label>
+			<input
+				id="generate_orders_input"
+				type="number"
+				name="num_orders_to_generate"
+				value="<?php echo esc_attr( self::DEFAULT_NUM_ORDERS ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<?php self::generate_button( 'generate_orders', $disabled ); ?>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Orders: get args from the submitted form.
+	 *
+	 * @return array
+	 */
+	protected static function get_orders_args() {
+		return array();
+	}
+
+	/**
+	 * Bookings: render the form section.
+	 *
+	 * @param bool $disabled Whether a job is running and the controls should be disabled.
+	 */
+	protected static function render_bookings_section( bool $disabled ) {
+		?>
+		<h2>Generate bookings</h2>
+		<?php if ( \WC\SmoothGenerator\Generator\Booking::is_bookings_active() ) : ?>
+		<p>
+			<label for="generate_bookings_input" class="screen-reader-text">Number of bookings to generate</label>
+			<input
+				id="generate_bookings_input"
+				type="number"
+				name="num_bookings_to_generate"
+				value="<?php echo esc_attr( self::DEFAULT_NUM_BOOKINGS ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<?php self::generate_button( 'generate_bookings', $disabled ); ?>
+		</p>
+		<?php else : ?>
+		<p class="description" style="color: #d63638;">
+			WooCommerce Bookings extension is not active. Install and activate it to generate bookings.
+		</p>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Bookings: get args from the submitted form.
+	 *
+	 * @return array
+	 */
+	protected static function get_bookings_args() {
+		return array();
+	}
+
+	/**
+	 * Customers: render the form section.
+	 *
+	 * @param bool $disabled Whether a job is running and the controls should be disabled.
+	 */
+	protected static function render_customers_section( bool $disabled ) {
+	}
+
+	/**
+	 * Customers: get args from the submitted form.
+	 *
+	 * @return array
+	 */
+	protected static function get_customers_args() {
+		return array();
+	}
+
+	/**
+	 * Coupons: render the form section.
+	 *
+	 * @param bool $disabled Whether a job is running and the controls should be disabled.
+	 */
+	protected static function render_coupons_section( bool $disabled ) {
+	}
+
+	/**
+	 * Coupons: get args from the submitted form.
+	 *
+	 * @return array
+	 */
+	protected static function get_coupons_args() {
+		return array();
+	}
+
+	/**
+	 * Terms: render the form section.
+	 *
+	 * @param bool $disabled Whether a job is running and the controls should be disabled.
+	 */
+	protected static function render_terms_section( bool $disabled ) {
+	}
+
+	/**
+	 * Terms: get args from the submitted form.
+	 *
+	 * @return array
+	 */
+	protected static function get_terms_args() {
+		return array();
+	}
+
+	/**
+	 * Render a "Generate" submit button.
+	 *
+	 * @param string $name     The button name, e.g. generate_products.
+	 * @param bool   $disabled Whether the button should be disabled.
+	 */
+	protected static function generate_button( string $name, bool $disabled ) {
+		submit_button(
+			'Generate',
+			'primary',
+			$name,
+			false,
+			$disabled ? array( 'disabled' => true ) : array()
+		);
 	}
 
 	/**
