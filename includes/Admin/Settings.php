@@ -699,6 +699,47 @@ class Settings {
 	 * @param bool $disabled Whether a job is running and the controls should be disabled.
 	 */
 	protected static function render_customers_section( bool $disabled ) {
+		$countries = self::get_customer_countries();
+		?>
+		<h2>Generate customers</h2>
+		<p>
+			<label for="generate_customers_input" class="screen-reader-text">Number of customers to generate</label>
+			<input
+				id="generate_customers_input"
+				type="number"
+				name="num_customers_to_generate"
+				value="<?php echo esc_attr( self::DEFAULT_NUM_CUSTOMERS ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<?php self::generate_button( 'generate_customers', $disabled ); ?>
+		</p>
+		<p>
+			<label for="customers_country">Country</label>
+			<select
+				id="customers_country"
+				name="customers_country"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			>
+				<option value="">Any (from selling locations)</option>
+				<?php foreach ( $countries as $code => $name ) : ?>
+					<option value="<?php echo esc_attr( $code ); ?>"><?php echo esc_html( html_entity_decode( $name, ENT_QUOTES, 'UTF-8' ) ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<label for="customers_type">Type</label>
+			<select
+				id="customers_type"
+				name="customers_type"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			>
+				<option value="">Mixed (70% person, 30% company)</option>
+				<option value="person">Person</option>
+				<option value="company">Company</option>
+			</select>
+		</p>
+		<?php
 	}
 
 	/**
@@ -707,7 +748,37 @@ class Settings {
 	 * @return array
 	 */
 	protected static function get_customers_args() {
-		return array();
+		$args = array();
+
+		// Nonce is verified in process_page_submit() before this is used.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		$country = strtoupper( sanitize_text_field( wp_unslash( $_POST['customers_country'] ?? '' ) ) );
+		$type    = sanitize_text_field( wp_unslash( $_POST['customers_type'] ?? '' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		// Only pass a country that is one of the store's selling locations; anything else falls back to "Any".
+		if ( '' !== $country && array_key_exists( $country, self::get_customer_countries() ) ) {
+			$args['country'] = $country;
+		}
+
+		if ( in_array( $type, array( 'person', 'company' ), true ) ) {
+			$args['type'] = $type;
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Customers: get the countries the store sells to, keyed by ISO 3166-1 alpha-2 code.
+	 *
+	 * @return array
+	 */
+	private static function get_customer_countries() {
+		if ( ! function_exists( 'WC' ) || ! WC()->countries ) {
+			return array();
+		}
+
+		return (array) WC()->countries->get_allowed_countries();
 	}
 
 	/**
@@ -716,6 +787,54 @@ class Settings {
 	 * @param bool $disabled Whether a job is running and the controls should be disabled.
 	 */
 	protected static function render_coupons_section( bool $disabled ) {
+		?>
+		<h2>Generate coupons</h2>
+		<p>
+			<label for="generate_coupons_input" class="screen-reader-text">Number of coupons to generate</label>
+			<input
+				id="generate_coupons_input"
+				type="number"
+				name="num_coupons_to_generate"
+				value="<?php echo esc_attr( self::DEFAULT_NUM_COUPONS ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<?php self::generate_button( 'generate_coupons', $disabled ); ?>
+		</p>
+		<p>
+			<label for="coupons_min">Minimum discount</label>
+			<input
+				id="coupons_min"
+				type="number"
+				name="coupons_min"
+				class="small-text smoothgenerator-control"
+				value="<?php echo esc_attr( self::DEFAULT_COUPON_MIN ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<label for="coupons_max">Maximum discount</label>
+			<input
+				id="coupons_max"
+				type="number"
+				name="coupons_max"
+				class="small-text smoothgenerator-control"
+				value="<?php echo esc_attr( self::DEFAULT_COUPON_MAX ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<label for="coupons_discount_type">Discount type</label>
+			<select
+				id="coupons_discount_type"
+				name="coupons_discount_type"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			>
+				<option value="fixed_cart">Fixed cart</option>
+				<option value="percent">Percentage</option>
+			</select>
+		</p>
+		<p class="description">If the minimum is greater than the maximum, the two values are swapped.</p>
+		<?php
 	}
 
 	/**
@@ -724,7 +843,33 @@ class Settings {
 	 * @return array
 	 */
 	protected static function get_coupons_args() {
-		return array();
+		// Nonce is verified in process_page_submit() before this is used.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		$min           = absint( wp_unslash( $_POST['coupons_min'] ?? self::DEFAULT_COUPON_MIN ) );
+		$max           = absint( wp_unslash( $_POST['coupons_max'] ?? self::DEFAULT_COUPON_MAX ) );
+		$discount_type = sanitize_text_field( wp_unslash( $_POST['coupons_discount_type'] ?? '' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		// The generator requires positive integers.
+		$min = max( 1, $min );
+		$max = max( 1, $max );
+
+		// The generator rejects min > max, so swap them rather than failing the whole job.
+		if ( $min > $max ) {
+			list( $min, $max ) = array( $max, $min );
+		}
+
+		$args = array(
+			'min' => $min,
+			'max' => $max,
+		);
+
+		// Fixed cart is the generator's default, so only pass the type when it differs.
+		if ( 'percent' === $discount_type ) {
+			$args['discount_type'] = 'percent';
+		}
+
+		return $args;
 	}
 
 	/**
@@ -733,6 +878,79 @@ class Settings {
 	 * @param bool $disabled Whether a job is running and the controls should be disabled.
 	 */
 	protected static function render_terms_section( bool $disabled ) {
+		$parent_dropdown = wp_dropdown_categories(
+			array(
+				'taxonomy'          => 'product_cat',
+				'hide_empty'        => false,
+				'hierarchical'      => true,
+				'orderby'           => 'name',
+				'show_option_none'  => 'None',
+				'option_none_value' => 0,
+				'name'              => 'terms_parent',
+				'id'                => 'terms_parent',
+				'class'             => 'smoothgenerator-control',
+				'echo'              => false,
+			)
+		);
+
+		if ( $disabled && $parent_dropdown ) {
+			$parent_dropdown = preg_replace( '/<select /', '<select disabled="disabled" ', $parent_dropdown, 1 );
+		}
+		?>
+		<h2>Generate categories and tags</h2>
+		<p>
+			<label for="terms_taxonomy">Taxonomy</label>
+			<select
+				id="terms_taxonomy"
+				name="terms_taxonomy"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			>
+				<option value="product_cat">Categories</option>
+				<option value="product_tag">Tags</option>
+			</select>
+		</p>
+		<p>
+			<label for="generate_terms_input" class="screen-reader-text">Number of terms to generate</label>
+			<input
+				id="generate_terms_input"
+				type="number"
+				name="num_terms_to_generate"
+				value="<?php echo esc_attr( self::DEFAULT_NUM_TERMS ); ?>"
+				min="1"
+				<?php disabled( $disabled ); ?>
+			/>
+			<?php self::generate_button( 'generate_terms', $disabled ); ?>
+		</p>
+		<div id="terms_category_options">
+			<p>
+				<label for="terms_max_depth">Max depth</label>
+				<select
+					id="terms_max_depth"
+					name="terms_max_depth"
+					class="smoothgenerator-control"
+					<?php disabled( $disabled ); ?>
+				>
+					<?php for ( $depth = 1; $depth <= 5; $depth++ ) : ?>
+						<option value="<?php echo esc_attr( $depth ); ?>"><?php echo esc_html( $depth ); ?></option>
+					<?php endfor; ?>
+				</select>
+				<label for="terms_parent">Parent category</label>
+				<?php
+				// Markup is built and escaped by wp_dropdown_categories().
+				echo $parent_dropdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				?>
+			</p>
+			<p class="description">Max depth is ignored when a parent category is selected; all new categories are created directly under it.</p>
+		</div>
+		<script>
+			( function( $ ) {
+				$( '#terms_taxonomy' ).on( 'change', function() {
+					$( '#terms_category_options' ).toggle( 'product_cat' === this.value );
+				} ).trigger( 'change' );
+			} )( jQuery );
+		</script>
+		<?php
 	}
 
 	/**
@@ -741,8 +959,38 @@ class Settings {
 	 * @return array
 	 */
 	protected static function get_terms_args() {
-		return array();
+		// Nonce is verified in process_page_submit() before this is used.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		$taxonomy  = sanitize_text_field( wp_unslash( $_POST['terms_taxonomy'] ?? '' ) );
+		$max_depth = absint( wp_unslash( $_POST['terms_max_depth'] ?? 1 ) );
+		$parent    = absint( wp_unslash( $_POST['terms_parent'] ?? 0 ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( 'product_tag' === $taxonomy ) {
+			// Max depth and parent only apply to hierarchical taxonomies.
+			return array( 'taxonomy' => 'product_tag' );
+		}
+
+		$args = array(
+			'taxonomy'  => 'product_cat',
+			'max-depth' => min( 5, max( 1, $max_depth ) ),
+		);
+
+		if ( $parent && term_exists( $parent, 'product_cat' ) ) {
+			$args['parent'] = $parent;
+		}
+
+		return $args;
 	}
+
+	/**
+	 * Defaults for the customers, coupons, and terms sections.
+	 */
+	const DEFAULT_NUM_CUSTOMERS = 10;
+	const DEFAULT_NUM_COUPONS   = 10;
+	const DEFAULT_COUPON_MIN    = 5;
+	const DEFAULT_COUPON_MAX    = 100;
+	const DEFAULT_NUM_TERMS     = 10;
 
 	/**
 	 * Render a "Generate" submit button.
