@@ -393,6 +393,45 @@ class Settings {
 			/>
 			<?php self::generate_button( 'generate_bookings', $disabled ); ?>
 		</p>
+		<p>
+			<label for="bookings_status_input">Status</label>
+			<select
+				id="bookings_status_input"
+				name="bookings_status"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			>
+				<option value="">Mixed</option>
+				<?php foreach ( self::get_booking_status_options() as $status_slug => $status_label ) : ?>
+					<option value="<?php echo esc_attr( $status_slug ); ?>"><?php echo esc_html( $status_label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<label for="bookings_product_id_input">Bookable product</label>
+			<select
+				id="bookings_product_id_input"
+				name="bookings_product_id"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			>
+				<option value="0">Any</option>
+				<?php foreach ( self::get_bookable_product_options() as $product_id => $product_name ) : ?>
+					<option value="<?php echo esc_attr( $product_id ); ?>"><?php echo esc_html( $product_name ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		</p>
+		<p>
+			<label for="bookings_no_orders_input">
+				<input
+					id="bookings_no_orders_input"
+					type="checkbox"
+					name="bookings_no_orders"
+					value="1"
+					class="smoothgenerator-control"
+					<?php disabled( $disabled ); ?>
+				/>
+				Don't create orders for these bookings
+			</label>
+		</p>
 		<?php else : ?>
 		<p class="description" style="color: #d63638;">
 			WooCommerce Bookings extension is not active. Install and activate it to generate bookings.
@@ -407,7 +446,82 @@ class Settings {
 	 * @return array
 	 */
 	protected static function get_bookings_args() {
-		return array();
+		$args = array();
+
+		// Nonce is verified in process_page_submit() before this is used.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		$status     = sanitize_text_field( wp_unslash( $_POST['bookings_status'] ?? '' ) );
+		$product_id = absint( wp_unslash( $_POST['bookings_product_id'] ?? 0 ) );
+		$no_orders  = ! empty( $_POST['bookings_no_orders'] );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( array_key_exists( $status, self::get_booking_status_options() ) ) {
+			$args['status'] = $status;
+		}
+
+		if ( $product_id && self::is_bookable_product( $product_id ) ) {
+			$args['product-id'] = $product_id;
+		}
+
+		if ( $no_orders ) {
+			$args['with-orders'] = false;
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Bookings: the statuses that can be chosen, matching the CLI's --status options.
+	 *
+	 * @return array Status slug => label.
+	 */
+	private static function get_booking_status_options() {
+		return array(
+			'unpaid'               => 'Unpaid',
+			'pending-confirmation' => 'Pending confirmation',
+			'confirmed'            => 'Confirmed',
+			'paid'                 => 'Paid',
+			'cancelled'            => 'Cancelled',
+			'complete'             => 'Complete',
+		);
+	}
+
+	/**
+	 * Bookings: the published bookable products, using the same query as the Booking generator.
+	 *
+	 * @return array Product ID => product name.
+	 */
+	private static function get_bookable_product_options() {
+		$product_ids = wc_get_products(
+			array(
+				'type'    => 'booking',
+				'status'  => 'publish',
+				'limit'   => -1,
+				'orderby' => 'title',
+				'order'   => 'ASC',
+				'return'  => 'ids',
+			)
+		);
+
+		$options = array();
+		foreach ( $product_ids as $product_id ) {
+			$options[ $product_id ] = sprintf( '%s (#%d)', get_the_title( $product_id ), $product_id );
+		}
+
+		return $options;
+	}
+
+	/**
+	 * Bookings: check that a product ID is a published bookable product.
+	 *
+	 * @param int $product_id The product ID.
+	 *
+	 * @return bool
+	 */
+	private static function is_bookable_product( int $product_id ) {
+		$product = wc_get_product( $product_id );
+
+		return $product && $product->is_type( 'booking' ) && 'publish' === $product->get_status();
 	}
 
 	/**
