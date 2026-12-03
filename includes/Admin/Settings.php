@@ -317,6 +317,31 @@ class Settings {
 		?>
 		<h2>Generate products</h2>
 		<p>
+			<label for="products_type">Product type</label>
+			<select
+				id="products_type"
+				name="products_type"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			>
+				<option value="">Mixed</option>
+				<?php foreach ( self::get_product_type_options() as $value => $label ) : ?>
+					<option value="<?php echo esc_attr( $value ); ?>"><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		</p>
+		<p>
+			<input
+				id="products_use_existing_terms"
+				type="checkbox"
+				name="products_use_existing_terms"
+				value="1"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			/>
+			<label for="products_use_existing_terms">Only use existing categories and tags</label>
+		</p>
+		<p>
 			<label for="generate_products_input" class="screen-reader-text">Number of products to generate</label>
 			<input
 				id="generate_products_input"
@@ -337,7 +362,46 @@ class Settings {
 	 * @return array
 	 */
 	protected static function get_products_args() {
-		return array();
+		$args = array();
+
+		// Nonce is verified in process_page_submit() before this is used.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		$type = sanitize_key( wp_unslash( $_POST['products_type'] ?? '' ) );
+		if ( array_key_exists( $type, self::get_product_type_options() ) ) {
+			$args['type'] = $type;
+		}
+
+		if ( ! empty( $_POST['products_use_existing_terms'] ) ) {
+			$args['use-existing-terms'] = true;
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		return $args;
+	}
+
+	/**
+	 * Products: the product types that can be selected in the current environment.
+	 *
+	 * Mirrors the allowed list in Generator\Product::get_product_type().
+	 *
+	 * @return array Product type slug => label.
+	 */
+	private static function get_product_type_options() {
+		$options = array(
+			'simple'   => 'Simple',
+			'variable' => 'Variable',
+		);
+
+		if ( \WC\SmoothGenerator\Generator\Booking::is_bookings_active() ) {
+			$options['booking'] = 'Booking';
+		}
+
+		if ( \WC\SmoothGenerator\Generator\Booking::is_bookings_experimental_active() ) {
+			$options['bookable-service'] = 'Bookable service';
+			$options['bookable-event']   = 'Bookable event';
+		}
+
+		return $options;
 	}
 
 	/**
@@ -348,6 +412,59 @@ class Settings {
 	protected static function render_orders_section( bool $disabled ) {
 		?>
 		<h2>Generate orders</h2>
+		<p>
+			<label for="orders_status">Order status</label>
+			<select
+				id="orders_status"
+				name="orders_status"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			>
+				<option value="">Mixed</option>
+				<?php foreach ( self::get_order_status_options() as $value => $label ) : ?>
+					<option value="<?php echo esc_attr( $value ); ?>"><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		</p>
+		<p>
+			<label for="orders_coupon_ratio">Orders with coupons (%)</label>
+			<input
+				id="orders_coupon_ratio"
+				type="number"
+				name="orders_coupon_ratio"
+				value="0"
+				min="0"
+				max="100"
+				step="1"
+				class="small-text smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			/>
+		</p>
+		<p>
+			<label for="orders_refund_ratio">Completed orders to refund (%)</label>
+			<input
+				id="orders_refund_ratio"
+				type="number"
+				name="orders_refund_ratio"
+				value="0"
+				min="0"
+				max="100"
+				step="1"
+				class="small-text smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			/>
+		</p>
+		<p>
+			<input
+				id="orders_skip_order_attribution"
+				type="checkbox"
+				name="orders_skip_order_attribution"
+				value="1"
+				class="smoothgenerator-control"
+				<?php disabled( $disabled ); ?>
+			/>
+			<label for="orders_skip_order_attribution">Skip order attribution data</label>
+		</p>
 		<p>
 			<label for="generate_orders_input" class="screen-reader-text">Number of orders to generate</label>
 			<input
@@ -369,7 +486,59 @@ class Settings {
 	 * @return array
 	 */
 	protected static function get_orders_args() {
-		return array();
+		$args = array();
+
+		// Nonce is verified in process_page_submit() before this is used.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		$status = sanitize_key( wp_unslash( $_POST['orders_status'] ?? '' ) );
+		if ( array_key_exists( $status, self::get_order_status_options() ) && wc_is_order_status( 'wc-' . $status ) ) {
+			$args['status'] = $status;
+		}
+
+		$coupon_ratio = self::percent_to_ratio( sanitize_text_field( wp_unslash( $_POST['orders_coupon_ratio'] ?? '' ) ) );
+		if ( $coupon_ratio > 0 ) {
+			$args['coupon-ratio'] = $coupon_ratio;
+		}
+
+		$refund_ratio = self::percent_to_ratio( sanitize_text_field( wp_unslash( $_POST['orders_refund_ratio'] ?? '' ) ) );
+		if ( $refund_ratio > 0 ) {
+			$args['refund-ratio'] = $refund_ratio;
+		}
+
+		if ( ! empty( $_POST['orders_skip_order_attribution'] ) ) {
+			$args['skip-order-attribution'] = true;
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		return $args;
+	}
+
+	/**
+	 * Orders: the order statuses that can be selected, matching the CLI's --status options.
+	 *
+	 * @return array Order status slug (without the wc- prefix) => label.
+	 */
+	private static function get_order_status_options() {
+		return array(
+			'completed'  => 'Completed',
+			'processing' => 'Processing',
+			'on-hold'    => 'On hold',
+			'failed'     => 'Failed',
+		);
+	}
+
+	/**
+	 * Orders: convert a submitted 0-100 percentage into a 0.0-1.0 ratio, clamping out-of-range values.
+	 *
+	 * @param string $percent The submitted percentage.
+	 *
+	 * @return float
+	 */
+	private static function percent_to_ratio( string $percent ) {
+		$percent = is_numeric( $percent ) ? (float) $percent : 0.0;
+		$percent = max( 0.0, min( 100.0, $percent ) );
+
+		return round( $percent / 100, 2 );
 	}
 
 	/**
