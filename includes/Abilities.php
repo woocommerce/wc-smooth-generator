@@ -58,7 +58,12 @@ class Abilities {
 					'input_schema'        => self::get_input_schema( $slug, $generator ),
 					'output_schema'       => self::get_output_schema(),
 					'execute_callback'    => static function ( $input = array() ) use ( $slug ) {
-						return self::generate( $slug, (array) $input );
+						// The input is the amount, plus the same args that the WP-CLI command takes.
+						$args   = (array) $input;
+						$amount = $args['amount'] ?? self::DEFAULT_AMOUNT;
+						unset( $args['amount'] );
+
+						return Router::generate( $slug, $amount, $args );
 					},
 					'permission_callback' => array( __CLASS__, 'can_generate' ),
 					'meta'                => array(
@@ -96,21 +101,6 @@ class Abilities {
 	 */
 	public static function can_generate() {
 		return current_user_can( 'manage_woocommerce' );
-	}
-
-	/**
-	 * Run a generator with the input of an ability.
-	 *
-	 * @param string $generator_slug The slug identifier of the generator to use.
-	 * @param array  $input          The validated ability input: the amount, plus the same args that the WP-CLI command takes.
-	 *
-	 * @return array|\WP_Error
-	 */
-	public static function generate( string $generator_slug, array $input ) {
-		$amount = $input['amount'] ?? self::DEFAULT_AMOUNT;
-		unset( $input['amount'] );
-
-		return Router::generate( $generator_slug, $amount, $input );
 	}
 
 	/**
