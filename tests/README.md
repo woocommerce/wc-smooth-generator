@@ -94,6 +94,8 @@ vendor/bin/phpunit --group slow --exclude-group slow
 tests/
 ├── bootstrap.php              # Test environment setup
 ├── README.md                  # This file
+├── stubs/
+│   └── wp-cli.php             # Stand-ins for WP-CLI, so that commands can run in tests
 └── Unit/
     ├── Generator/             # Generator class tests
     │   ├── GeneratorTest.php  # Base generator tests
@@ -103,7 +105,10 @@ tests/
     │   └── CouponTest.php     # Coupon generation tests
     ├── Util/                  # Utility class tests
     │   └── RandomRuntimeCacheTest.php
-    └── PluginTest.php         # Main plugin tests
+    ├── AbilitiesTest.php      # Abilities API integration tests
+    ├── CLITest.php            # WP-CLI command output tests
+    ├── PluginTest.php         # Main plugin tests
+    └── RouterTest.php         # Batching and result summary tests
 ```
 
 ## Test Coverage Goals

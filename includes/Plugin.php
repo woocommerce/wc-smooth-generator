@@ -22,6 +22,8 @@ class Plugin {
 			Admin\Settings::init();
 		}
 
+		Abilities::init();
+
 		if ( class_exists( 'WP_CLI' ) ) {
 			$cli = new CLI();
 		}
