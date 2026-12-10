@@ -163,6 +163,29 @@ class AbilitiesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that loosely typed input, which WordPress versions before 7.2 pass on as is, is converted to the types of the schema.
+	 */
+	public function test_generate_sanitizes_input() {
+		Product::batch( 2, array( 'type' => 'simple' ) );
+
+		$result = Abilities::generate(
+			'orders',
+			array(
+				'amount'                 => '2',
+				'coupons'                => 'false',
+				'skip-order-attribution' => 'false',
+			)
+		);
+
+		$this->assertSame( 2, $result['generated'] );
+		foreach ( $result['ids'] as $order_id ) {
+			$order = wc_get_order( $order_id );
+			$this->assertSame( array(), $order->get_coupon_codes() );
+			$this->assertNotEmpty( $order->get_meta( '_wc_order_attribution_source_type' ) );
+		}
+	}
+
+	/**
 	 * Test that the amount is optional.
 	 */
 	public function test_execute_uses_default_amount() {

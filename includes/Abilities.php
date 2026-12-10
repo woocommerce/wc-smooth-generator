@@ -58,12 +58,7 @@ class Abilities {
 					'input_schema'        => self::get_input_schema( $slug, $generator ),
 					'output_schema'       => self::get_output_schema(),
 					'execute_callback'    => static function ( $input = array() ) use ( $slug ) {
-						// The input is the amount, plus the same args that the WP-CLI command takes.
-						$args   = (array) $input;
-						$amount = $args['amount'] ?? self::DEFAULT_AMOUNT;
-						unset( $args['amount'] );
-
-						return Router::generate( $slug, $amount, $args );
+						return self::generate( $slug, $input );
 					},
 					'permission_callback' => array( __CLASS__, 'can_generate' ),
 					'meta'                => array(
@@ -103,6 +98,31 @@ class Abilities {
 	 */
 	public static function can_generate() {
 		return current_user_can( 'install_plugins' );
+	}
+
+	/**
+	 * Run a generator with the input of an ability.
+	 *
+	 * @param string $generator_slug The slug identifier of the generator to use.
+	 * @param mixed  $input          The ability input: the amount, plus the same args that the WP-CLI command takes.
+	 *
+	 * @return array|\WP_Error
+	 */
+	public static function generate( string $generator_slug, $input ) {
+		// WordPress only sanitizes ability input since 7.2. Before that, a value like the string "false" would arrive as is and count as true.
+		$args = rest_sanitize_value_from_schema(
+			$input,
+			self::get_input_schema( $generator_slug, self::get_generators()[ $generator_slug ] )
+		);
+
+		if ( is_wp_error( $args ) ) {
+			return $args;
+		}
+
+		$amount = $args['amount'] ?? self::DEFAULT_AMOUNT;
+		unset( $args['amount'] );
+
+		return Router::generate( $generator_slug, $amount, $args );
 	}
 
 	/**
