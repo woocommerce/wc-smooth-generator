@@ -28,13 +28,14 @@ wp help wc generate
 ## Linting
 
 ```bash
-composer run lint-branch   # changed lines against the local trunk branch
-composer run lint          # unstaged changes
-composer run lint-staged   # staged changes (pre-commit hook)
-vendor/bin/phpcbf <file>   # auto-fix
+git fetch origin trunk
+composer run lint-branch -- origin/trunk   # lines changed against trunk
+composer run lint                          # unstaged changes
+composer run lint-staged                   # staged changes (pre-commit hook)
+vendor/bin/phpcbf <file>                   # auto-fix
 ```
 
-`lint-branch` diffs against the local `trunk` branch, so fetch and update it first or unrelated files show up. A full `composer run phpcs` reports many pre-existing violations in older files. CI only fails on lines changed in the PR.
+Without an argument, `lint-branch` diffs against the local `trunk` branch, and unrelated files show up when that branch is stale. A full `composer run phpcs` reports many pre-existing violations in older files. CI only fails on lines changed in the PR.
 
 ## PHPUnit
 
@@ -44,7 +45,9 @@ The suite needs the WordPress test library and a WooCommerce checkout. One-time 
 bash bin/install-wp-tests.sh <db-name> <db-user> <db-pass> [db-host] [wp-version]
 ```
 
-This installs WordPress to `$TMPDIR/wordpress` and the test library to `$TMPDIR/wordpress-tests-lib`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to use other locations.
+Use a dedicated database name: if `<db-name>` already exists, the script asks before dropping and recreating it. Pass `true` as a sixth argument to skip database creation.
+
+The script installs WordPress to `$TMPDIR/wordpress` and the test library to `$TMPDIR/wordpress-tests-lib`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to use other locations.
 
 `tests/bootstrap.php` looks for WooCommerce in this order:
 
@@ -67,5 +70,6 @@ vendor/bin/phpunit --filter <test_method_name>
 - **`Could not find .../includes/functions.php`**: the test library is missing. Run `bin/install-wp-tests.sh` or fix `WP_TESTS_DIR`.
 - **`Could not find .../woocommerce.php`**: set `WC_DIR` to a WooCommerce plugin directory.
 - **Pre-commit hook or `vendor/bin` tools missing**: `npm run build` strips dev dependencies. Run `npm run setup` again.
+- **Lint scripts fail with no PHP changes**: they use bash syntax (`[[`) but run through `sh`. Run them on a system where `sh` is bash, or call `vendor/bin/phpcs-changed` directly.
 - **`wp wc generate` is not a registered command**: activate WooCommerce and this plugin, and run WP-CLI from the WordPress root.
 - **Order generation reports "No orders were generated"**: the store has no published products. Run `wp wc generate products` first.

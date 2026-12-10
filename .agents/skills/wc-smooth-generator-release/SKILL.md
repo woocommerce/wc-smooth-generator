@@ -34,7 +34,7 @@ YYYY-MM-DD - version x.x.x
 
 ## 3. Version bump
 
-- `wc-smooth-generator.php`: the `Version:` header. Update `Tested up to:` and `WC tested up to:` if newer WordPress or WooCommerce versions have been tested.
+- `wc-smooth-generator.php`: the `Version:` header. Update `Tested up to:` and `WC tested up to:` if newer WordPress or WooCommerce versions have been tested, and keep the Requirements list in `README.md` in line with them.
 - `package.json` and `package-lock.json`: `npm version x.x.x --no-git-tag-version` updates both.
 
 Commit as "Prepare release x.x.x" and push the branch.

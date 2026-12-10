@@ -1,6 +1,6 @@
 # WooCommerce Smooth Generator
 
-WordPress plugin that generates realistic WooCommerce products, orders, customers, coupons, taxonomy terms, and bookings for development, testing, and demos. WP-CLI (`wp wc generate <command>`) is the primary interface. A limited admin UI lives at Tools > WooCommerce Smooth Generator.
+WordPress plugin that generates realistic WooCommerce products, orders, customers, coupons, taxonomy terms, and bookings for development, testing, and demos. WP-CLI (`wp wc generate <command>`) is the primary interface. A limited admin UI lives at Tools > Smooth Generator.
 
 `README.md` is the reference for commands, options, programmatic usage, and action hooks. This file covers what is not obvious from the README or the code.
 
@@ -19,18 +19,18 @@ PSR-4: `WC\SmoothGenerator\` maps to `includes/`, `WC\SmoothGenerator\Tests\` to
 ## Commands
 
 ```bash
-npm run setup              # npm install, composer install, husky pre-commit hook (Node 22, see .nvmrc)
-composer run lint-branch   # phpcs on lines changed against trunk, same scope as CI
-composer run lint          # phpcs on unstaged changes
-vendor/bin/phpcbf <file>   # auto-fix a file
-composer run test-unit     # PHPUnit; needs the WP test library and WooCommerce (see the dev-setup skill)
-npm run build              # release zip; removes dev dependencies, run `npm run setup` again afterwards
+npm run setup                              # npm install, composer install, husky pre-commit hook (Node 22, see .nvmrc)
+composer run lint-branch -- origin/trunk   # phpcs on lines changed against trunk, same scope as CI
+composer run lint                          # phpcs on unstaged changes
+vendor/bin/phpcbf <file>                   # auto-fix a file
+composer run test-unit                     # PHPUnit; needs the WP test library and WooCommerce (see the dev-setup skill)
+npm run build                              # release zip; removes dev dependencies, run `npm run setup` again afterwards
 ```
 
 ## Conventions
 
-- Minimum PHP is 7.4. CI runs PHPUnit on PHP 7.4, 8.2, and 8.5 against the latest WordPress and WooCommerce.
-- phpcs uses the `WooCommerce-Core` ruleset from `phpcs.xml.dist` with the `wc-smooth-generator` text domain. CI and the pre-commit hook lint changed lines only (`phpcs-changed`), and older files still carry violations, so a full `composer run phpcs` is noisy. Keep new and changed lines clean and do not reformat untouched code.
+- Minimum PHP is 7.4. CI runs PHPUnit on PHP 7.4, 8.2, and 8.5 against the latest WordPress and WooCommerce. phpcs still checks compatibility back to PHP 7.1 (`testVersion` in `phpcs.xml.dist`), so 7.4-only syntax such as `??=` fails lint.
+- phpcs uses the `WooCommerce-Core` ruleset from `phpcs.xml.dist` with the `wc-smooth-generator` text domain. CI and the pre-commit hook lint changed lines only (`phpcs-changed`), and older files still carry violations, so a full `composer run phpcs` is noisy. Keep new and changed lines clean. `.github/CONTRIBUTING.md` asks for small pre-existing violations to be fixed in files a PR touches; leave larger cleanups out of feature PRs.
 - The repository is trunk-based. Branch from `trunk` and open PRs against it using `.github/PULL_REQUEST_TEMPLATE.md`, including its "Changelog entry" section.
 - Do not edit `changelog.txt` in feature PRs. It is written at release time from the PR changelog entries.
 - Update `README.md` when a command, option, default, or action hook changes.
@@ -38,20 +38,20 @@ npm run build              # release zip; removes dev dependencies, run `npm run
 
 ## Generator behavior to preserve
 
-- **Batch limit.** `Generator::MAX_BATCH_SIZE` is 100 and `batch()` returns a `WP_Error` above it. CLI handlers loop in chunks of 100; other callers must do the same.
-- **Initialization.** Every `generate()` starts with `parent::maybe_initialize_generators()`, which creates the shared Faker instance and disables WooCommerce transactional emails.
-- **Progress hooks.** Each generator fires `smoothgenerator_{object}_generated` after saving. The CLI progress bars tick on these actions, so a generator that skips its action looks stalled.
-- **Exact ratios.** `--coupon-ratio` and `--refund-ratio` use selection without replacement in `Order::batch()`: counts are exact per batch (per chunk of 100 from the CLI) and tracked with counters, not arrays of indices. A single `Order::generate()` call is probabilistic. `TESTING.md` lists manual test cases.
-- **Refunds.** From the CLI, `--refund-ratio` only applies together with `--status=completed`. Batch split: half full refunds, a quarter single partial, the remainder multi-partial.
+- **Batch limit.** `Generator::MAX_BATCH_SIZE` is 100 and `batch()` returns a `WP_Error` above it. Callers split larger amounts into chunks and pass the chunk size to `batch()`, as the handlers in `includes/CLI.php` do.
+- **Initialization.** Every `generate()` calls `parent::maybe_initialize_generators()` before using Faker or saving anything. It creates the shared Faker instance and disables WooCommerce transactional emails.
+- **Progress hooks.** Each generator fires `smoothgenerator_{object}_generated` once per generated object. The CLI progress bars tick on these actions, so a generator that skips its action looks stalled.
+- **Exact ratios.** `Order::batch()` uses selection without replacement, tracked with counters instead of arrays of indices, so `--coupon-ratio` gives an exact count per batch (per chunk of 100 from the CLI). Exactness only exists in `batch()`; direct `Order::generate()` calls do not get exact counts.
+- **Refunds.** `--refund-ratio` is exact only together with `--status=completed`: half of the refunded orders get a full refund, a quarter a single partial refund, and the remainder two partial refunds. Without `--status`, each order that happens to be completed is refunded with that probability. Orders in other statuses are never refunded.
 - **Order attribution.** Skipped for orders dated before 2024-01-09 (the feature did not exist in WooCommerce yet) and when `--skip-order-attribution` is passed.
 - **Orders need products.** `Order::generate()` returns `false` when the store has no published products, and the CLI reports an error if nothing was generated.
-- **HPOS.** Read and write orders through WooCommerce CRUD (`wc_get_order()`, `$order->update_meta_data()`), never through post or postmeta functions.
+- **HPOS.** Create and update orders through WooCommerce CRUD objects (`new \WC_Order()`, `$order->add_meta_data()`, `$order->save()`), never through post or postmeta functions.
 - **Bookings are optional.** The bookings generator and the `booking` product type require WooCommerce Bookings (`Booking::is_bookings_active()`). `bookable-service` and `bookable-event` also need `WC_BOOKINGS_EXPERIMENTAL_ENABLED`. Guard new Bookings code the same way: CI runs without the extension.
 
 ## Adding a generator or option
 
 1. Add or extend the class in `includes/Generator/`.
-2. Register new generator slugs in `Router::GENERATORS`.
+2. Register new generator slugs in `Router::GENERATORS`. The router and the admin UI call `batch( $amount, $args )`, so a generator used through them needs that signature (`Term::batch()` takes the taxonomy second and is only called from the CLI).
 3. Add the handler and the `WP_CLI::add_command()` synopsis in `includes/CLI.php`.
 4. Add admin UI controls in `includes/Admin/Settings.php` only if the feature needs them.
 5. Document it in `README.md` (examples, options table, programmatic usage, hooks).

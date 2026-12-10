@@ -10,34 +10,34 @@ Review the diff against `trunk`. General WordPress and WooCommerce standards app
 ## Automated checks
 
 ```bash
-composer run lint-branch
+composer run lint-branch -- origin/trunk
 composer run test-unit
 ```
 
-- [ ] No phpcs errors on changed lines. Pre-existing violations in untouched code are out of scope.
+- [ ] No phpcs errors on changed lines. Pre-existing violations in untouched lines do not fail CI.
 - [ ] Tests pass. New behavior has tests in `tests/Unit/`, and bug fixes have a regression test.
-- [ ] Syntax is valid on PHP 7.4.
+- [ ] Syntax runs on PHP 7.4 and passes the phpcs compatibility check (`testVersion` is `7.1-`).
 
 ## All generators
 
 - [ ] `generate()` calls `parent::maybe_initialize_generators()` before using Faker or saving objects.
-- [ ] The `smoothgenerator_{object}_generated` action still fires once per saved object.
-- [ ] `batch()` validates the amount with `validate_batch_amount()`, and callers chunk by `MAX_BATCH_SIZE`.
+- [ ] The `smoothgenerator_{object}_generated` action still fires once per generated object.
+- [ ] `batch()` validates the amount with `validate_batch_amount()`, and callers pass the chunk size (at most `MAX_BATCH_SIZE`), not the full amount.
 - [ ] Failures return `WP_Error` (or `false` where the method already does) instead of throwing.
 - [ ] No per-item data is accumulated across a batch beyond the returned IDs. Batches run thousands of times in one process.
 
 ## Orders
 
 - [ ] Coupon and refund counts stay exact in `Order::batch()` (selection without replacement), with counters restored when an order fails to generate.
-- [ ] `--refund-ratio` still requires `--status=completed`, and refund dates never land in the future.
+- [ ] `--refund-ratio` gives exact counts with `--status=completed` and never refunds orders in other statuses. The first refund on an order is never dated in the future.
 - [ ] Attribution is skipped for orders dated before 2024-01-09 and with `--skip-order-attribution`.
 - [ ] Orders are read and written through WooCommerce CRUD only (HPOS compatible).
 
-Quick manual check for ratio changes (more cases in `TESTING.md`):
+Quick manual check for ratio changes:
 
 ```bash
 wp wc generate orders 100 --coupon-ratio=0.5                       # exactly 50 with coupons
-wp wc generate orders 100 --status=completed --refund-ratio=0.3    # exactly 30 refunds: 15 full, 7 partial, 8 multi
+wp wc generate orders 100 --status=completed --refund-ratio=0.3    # exactly 30 refunded orders: 15 full, 7 partial, 8 multi-partial
 ```
 
 ## Bookings
