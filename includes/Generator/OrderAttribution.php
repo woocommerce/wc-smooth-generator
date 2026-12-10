@@ -25,7 +25,7 @@ class OrderAttribution {
 	 */
 	public static function add_order_attribution_meta( $order, $assoc_args = array() ) {
 
-		if ( isset( $assoc_args['skip-order-attribution'] ) ) {
+		if ( ! empty( $assoc_args['skip-order-attribution'] ) ) {
 			return;
 		}
 
