@@ -174,7 +174,7 @@ wp wc generate terms product_cat 10 --parent=123
 
 ### JSON output
 
-Every command accepts `--format=json`. Stdout then holds only a single JSON object with the IDs of the generated objects. On failure the command exits with a non-zero status and prints the error to stderr. Add `--quiet` to also silence anything that other plugins log while the objects are generated.
+Every command accepts `--format=json`. Stdout then holds only a single JSON object with the IDs of the generated objects. On failure the command exits with a non-zero status and prints the error to stderr. Add `--quiet` to also silence messages that other plugins send through the WP-CLI logger while the objects are generated.
 
 ```bash
 wp wc generate products 3 --type=simple --format=json

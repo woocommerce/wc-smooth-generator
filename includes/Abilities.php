@@ -109,7 +109,7 @@ class Abilities {
 	 * @return array|\WP_Error
 	 */
 	public static function generate( string $generator_slug, $input ) {
-		// A generator that isn't exposed has no args. The router or the generator reports why it can't run.
+		// A generator that isn't exposed has no args. For a valid amount, the router or the generator reports why it can't run.
 		$generator = self::get_generators()[ $generator_slug ] ?? array( 'properties' => array() );
 
 		// WordPress only sanitizes ability input since 7.2. Before that, a value like the string "false" would arrive as is and count as true.
