@@ -194,7 +194,7 @@ On WordPress 6.9 and later, each generator is also registered with the [Abilitie
 | `wc-smooth-generator/generate-coupons` | Coupons |
 | `wc-smooth-generator/generate-terms` | Product categories or tags |
 
-- The input is an optional `amount` (1-100, default `10`) plus the options of the matching WP-CLI command under the same names, without the leading dashes. Flags are booleans. The terms ability takes the taxonomy as a required `taxonomy` property.
+- The input is an optional `amount` (1-100, default `10`) plus the options of the matching WP-CLI command under the same names, without the leading dashes. Flags are booleans, and bookings take `with-orders: false` instead of `--no-orders`. The terms ability takes the taxonomy as a required `taxonomy` property.
 - The output is the same object that `--format=json` prints.
 - The current user needs the `install_plugins` capability, like on the admin screen.
 
