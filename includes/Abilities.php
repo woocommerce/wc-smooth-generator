@@ -104,20 +104,16 @@ class Abilities {
 	 * Run a generator with the input of an ability.
 	 *
 	 * @param string $generator_slug The slug identifier of the generator to use.
-	 * @param mixed  $input          The ability input: the amount, plus the same args that the WP-CLI command takes.
+	 * @param mixed  $input          The ability input, already validated against the input schema: the amount, plus the same args that the WP-CLI command takes.
 	 *
 	 * @return array|\WP_Error
 	 */
 	public static function generate( string $generator_slug, $input ) {
-		// WordPress only sanitizes ability input since 7.2. Before that, a value like the string "false" would arrive as is and count as true.
-		$args = rest_sanitize_value_from_schema(
-			$input,
-			self::get_input_schema( $generator_slug, self::get_generators()[ $generator_slug ] )
-		);
+		// A generator that isn't exposed has no args. The router or the generator reports why it can't run.
+		$generator = self::get_generators()[ $generator_slug ] ?? array( 'properties' => array() );
 
-		if ( is_wp_error( $args ) ) {
-			return $args;
-		}
+		// WordPress only sanitizes ability input since 7.2. Before that, a value like the string "false" would arrive as is and count as true.
+		$args = rest_sanitize_value_from_schema( $input, self::get_input_schema( $generator_slug, $generator ) );
 
 		$amount = $args['amount'] ?? self::DEFAULT_AMOUNT;
 		unset( $args['amount'] );

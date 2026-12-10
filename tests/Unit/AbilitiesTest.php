@@ -168,6 +168,22 @@ class AbilitiesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that generators that aren't exposed as an ability report an error.
+	 *
+	 * @testWith ["unicorns", "smoothgenerator_invalid_generator"]
+	 *           ["bookings", "smoothgenerator_missing_bookings"]
+	 *
+	 * @param string $slug The slug identifier of the generator.
+	 * @param string $code The expected error code.
+	 */
+	public function test_generate_rejects_unavailable_generator( string $slug, string $code ) {
+		$result = Abilities::generate( $slug, array( 'amount' => 1 ) );
+
+		$this->assertWPError( $result );
+		$this->assertSame( $code, $result->get_error_code() );
+	}
+
+	/**
 	 * Test that an ability without required args runs without any input.
 	 */
 	public function test_execute_without_input_uses_default_amount() {
