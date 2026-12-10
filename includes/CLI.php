@@ -300,7 +300,7 @@ class CLI extends WP_CLI_Command {
 		while ( $remaining_amount > 0 ) {
 			$batch = min( $remaining_amount, Generator\Term::MAX_BATCH_SIZE );
 
-			$result = Generator\Term::batch( $amount, $taxonomy, $assoc_args );
+			$result = Generator\Term::batch( $batch, $taxonomy, $assoc_args );
 
 			if ( is_wp_error( $result ) ) {
 				WP_CLI::error( $result );
