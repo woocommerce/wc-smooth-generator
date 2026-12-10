@@ -21,7 +21,7 @@ composer run test-unit
 ## All generators
 
 - [ ] `generate()` calls `parent::maybe_initialize_generators()` before using Faker or saving objects.
-- [ ] The `smoothgenerator_{object}_generated` action still fires once per generated object.
+- [ ] The `smoothgenerator_{object}_generated` action still fires for every saved object.
 - [ ] `batch()` validates the amount with `validate_batch_amount()`, and callers pass the chunk size (at most `MAX_BATCH_SIZE`), not the full amount.
 - [ ] Failures return `WP_Error` (or `false` where the method already does) instead of throwing.
 - [ ] No per-item data is accumulated across a batch beyond the returned IDs. Batches run thousands of times in one process.

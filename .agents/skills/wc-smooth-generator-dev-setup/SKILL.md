@@ -42,7 +42,7 @@ Without an argument, `lint-branch` diffs against the local `trunk` branch, and u
 The suite needs the WordPress test library and a WooCommerce checkout. One-time setup:
 
 ```bash
-bash bin/install-wp-tests.sh <db-name> <db-user> <db-pass> [db-host] [wp-version]
+bash bin/install-wp-tests.sh <db-name> <db-user> <db-pass> [db-host] [wp-version] [skip-database-creation]
 ```
 
 Use a dedicated database name: if `<db-name>` already exists, the script asks before dropping and recreating it. Pass `true` as a sixth argument to skip database creation.
