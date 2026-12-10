@@ -172,6 +172,42 @@ wp wc generate terms product_cat 10 --parent=123
 | `--max-depth=<levels>` | Maximum hierarchy depth (1-5). Only applies to `product_cat`. Default: `1` (flat) |
 | `--parent=<term_id>` | Create all terms as children of this existing term ID. Only applies to `product_cat` |
 
+### JSON output
+
+Every command accepts `--format=json`. Progress and status messages are left out, and stdout holds a single JSON object with the IDs of the generated objects. On failure the command exits with a non-zero status and prints the error to stderr.
+
+```bash
+wp wc generate products 3 --type=simple --format=json
+# {"generator":"products","requested":3,"generated":3,"ids":[35,36,37]}
+```
+
+## Abilities
+
+On WordPress 6.9 and later, each generator is also registered with the [Abilities API](https://developer.wordpress.org/apis/abilities-api/), so AI agents can discover and run it, for example through the [MCP Adapter](https://github.com/WordPress/mcp-adapter).
+
+| Ability | Generates |
+|---|---|
+| `wc-smooth-generator/generate-products` | Products |
+| `wc-smooth-generator/generate-orders` | Orders |
+| `wc-smooth-generator/generate-bookings` | Bookings (only registered while WooCommerce Bookings is active) |
+| `wc-smooth-generator/generate-customers` | Customers |
+| `wc-smooth-generator/generate-coupons` | Coupons |
+| `wc-smooth-generator/generate-terms` | Product categories or tags |
+
+- The input is an optional `amount` (1-100, default `10`) plus the options of the matching WP-CLI command under the same names, without the leading dashes. Flags are booleans. The terms ability takes the taxonomy as a required `taxonomy` property.
+- The output is the same object that `--format=json` prints.
+- The current user needs the `manage_woocommerce` capability.
+
+```php
+$result = wp_get_ability( 'wc-smooth-generator/generate-orders' )->execute(
+    [
+        'amount'       => 20,
+        'status'       => 'completed',
+        'coupon-ratio' => 0.5,
+    ]
+);
+```
+
 ## Programmatic usage
 
 All generators live in the `WC\SmoothGenerator\Generator` namespace and expose `generate()` and `batch()` static methods.
