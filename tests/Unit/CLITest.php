@@ -24,7 +24,6 @@ class CLITest extends WP_UnitTestCase {
 		parent::setUp();
 
 		WP_CLI::$stdout = array();
-		WP_CLI::$logger = null;
 	}
 
 	/**
@@ -107,7 +106,7 @@ class CLITest extends WP_UnitTestCase {
 		try {
 			CLI::orders( array( 1 ), array( 'format' => 'json' ) );
 			$this->fail( 'Generating orders without products should be an error.' );
-		} catch ( \RuntimeException $e ) {
+		} catch ( \WP_CLI\ExitException $e ) {
 			$this->assertSame( 'No orders were generated. Make sure there are published products in your store.', $e->getMessage() );
 		}
 

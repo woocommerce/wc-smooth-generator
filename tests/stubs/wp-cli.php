@@ -21,50 +21,31 @@ namespace {
 		 */
 		public static $stdout = array();
 
-		/**
-		 * The active logger. Informational messages are dropped while this is the Quiet logger.
-		 *
-		 * @var object|null
-		 */
-		public static $logger = null;
-
 		public static function add_command( $name, $command, $args = array() ) {}
-
-		public static function set_logger( $logger ) {
-			self::$logger = $logger;
-		}
 
 		public static function line( $message = '' ) {
 			self::$stdout[] = $message;
 		}
 
-		public static function log( $message ) {
-			if ( ! self::$logger instanceof \WP_CLI\Loggers\Quiet ) {
-				self::$stdout[] = $message;
-			}
-		}
-
 		public static function success( $message ) {
-			self::log( 'Success: ' . $message );
+			self::line( 'Success: ' . $message );
 		}
 
 		// The real warning is written to stderr.
 		public static function warning( $message ) {}
 
 		public static function error( $message ) {
-			throw new \RuntimeException( esc_html( is_wp_error( $message ) ? $message->get_error_message() : $message ) );
+			throw new \WP_CLI\ExitException( esc_html( is_wp_error( $message ) ? $message->get_error_message() : $message ) );
 		}
 	}
 }
 
 namespace WP_CLI {
+	class ExitException extends \Exception {}
+
 	class NoOp {
 		public function __call( $method, $args ) {}
 	}
-}
-
-namespace WP_CLI\Loggers {
-	class Quiet {}
 }
 
 namespace WP_CLI\Utils {

@@ -48,8 +48,6 @@ class CLI extends WP_CLI_Command {
 			$amount,
 			$assoc_args,
 			function () use ( $amount ) {
-				WP_CLI::log( 'Initializing...' );
-
 				// Pre-generate images. Min 20, max 100.
 				Generator\Product::seed_images( min( $amount + 19, 100 ) );
 			}
@@ -137,20 +135,20 @@ class CLI extends WP_CLI_Command {
 	 * @param string        $generator_slug The slug identifier of the generator to use.
 	 * @param int           $amount         The number of objects to generate.
 	 * @param array         $assoc_args     Associative arguments specified.
-	 * @param callable|null $before         Optional. Preparation to run before generating. Counts towards the reported time.
+	 * @param callable|null $prepare        Optional. Slow preparation to run before generating. It is announced with "Initializing..." and counts toward the reported time.
 	 */
-	private static function generate( string $generator_slug, int $amount, array $assoc_args, ?callable $before = null ) {
+	private static function generate( string $generator_slug, int $amount, array $assoc_args, ?callable $prepare = null ) {
 		$time_start = microtime( true );
 		$json       = 'json' === \WP_CLI\Utils\get_flag_value( $assoc_args, 'format' );
 		unset( $assoc_args['format'] );
 
-		if ( $json ) {
-			// Keep informational messages out of stdout, so that it only contains the JSON document.
-			WP_CLI::set_logger( new \WP_CLI\Loggers\Quiet() );
-		}
+		// With JSON output, stdout must only contain the JSON document.
+		if ( $prepare ) {
+			if ( ! $json ) {
+				WP_CLI::line( 'Initializing...' );
+			}
 
-		if ( $before ) {
-			$before();
+			$prepare();
 		}
 
 		$progress = $json ? new \WP_CLI\NoOp() : \WP_CLI\Utils\make_progress_bar( "Generating {$generator_slug}", $amount );
