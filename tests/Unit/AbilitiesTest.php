@@ -218,13 +218,13 @@ class AbilitiesTest extends WP_UnitTestCase {
 			'logged out'    => array( '', false ),
 			'customer'      => array( 'customer', false ),
 			'editor'        => array( 'editor', false ),
-			'shop manager'  => array( 'shop_manager', true ),
+			'shop manager'  => array( 'shop_manager', false ),
 			'administrator' => array( 'administrator', true ),
 		);
 	}
 
 	/**
-	 * Test that only users who can manage WooCommerce are allowed to generate data.
+	 * Test that only users who can install plugins, like on the admin screen, are allowed to generate data.
 	 *
 	 * @dataProvider provide_roles
 	 *

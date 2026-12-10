@@ -97,10 +97,12 @@ class Abilities {
 	/**
 	 * Check whether the current user is allowed to generate data.
 	 *
+	 * This is the capability that the admin screen requires. The generators don't check any capabilities themselves.
+	 *
 	 * @return bool
 	 */
 	public static function can_generate() {
-		return current_user_can( 'manage_woocommerce' );
+		return current_user_can( 'install_plugins' );
 	}
 
 	/**
