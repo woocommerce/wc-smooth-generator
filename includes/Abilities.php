@@ -122,6 +122,9 @@ class Abilities {
 		$amount = $args['amount'] ?? self::DEFAULT_AMOUNT;
 		unset( $args['amount'] );
 
+		// A full batch can take longer than the default time limit of a web request.
+		wc_set_time_limit( 0 );
+
 		return Router::generate( $generator_slug, $amount, $args );
 	}
 
