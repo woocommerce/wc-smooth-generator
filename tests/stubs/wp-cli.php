@@ -48,6 +48,9 @@ namespace {
 			self::log( 'Success: ' . $message );
 		}
 
+		// The real warning is written to stderr.
+		public static function warning( $message ) {}
+
 		public static function error( $message ) {
 			throw new \RuntimeException( esc_html( is_wp_error( $message ) ? $message->get_error_message() : $message ) );
 		}

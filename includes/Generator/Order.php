@@ -547,7 +547,7 @@ class Order extends Generator {
 		// If no coupons exist, create 6 (3 fixed, 3 percentage)
 		if ( false === $coupon ) {
 			if ( class_exists( 'WP_CLI' ) ) {
-				\WP_CLI::log( 'No coupons found. Creating 6 coupons (3 fixed cart $5-$50, 3 percentage 5%-25%)...' );
+				\WP_CLI::warning( 'No coupons found. Creating 6 coupons (3 fixed cart $5-$50, 3 percentage 5%-25%)...' );
 			}
 
 			// Create 3 fixed cart coupons ($5-$50)

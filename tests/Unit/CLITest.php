@@ -36,7 +36,7 @@ class CLITest extends WP_UnitTestCase {
 		return array(
 			// Prints "Initializing..." before generating.
 			'products'            => array( 'products', array( 1 ), array( 'type' => 'simple' ) ),
-			// The order generator logs a message when it has to create coupons.
+			// The order generator warns when it has to create coupons.
 			'orders with coupons' => array( 'orders', array( 2 ), array( 'coupon-ratio' => 1 ) ),
 			// Takes the taxonomy as a positional argument.
 			'terms'               => array( 'terms', array( 'product_tag', 2 ), array() ),
