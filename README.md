@@ -362,7 +362,7 @@ Found a bug or want a feature? [Open an issue](https://github.com/woocommerce/wc
 
 ### Development setup
 
-Requires Node.js v16 and Composer v2+.
+Requires Node.js v22 and Composer v2+.
 
 ```bash
 npm run setup
