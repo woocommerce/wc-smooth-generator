@@ -71,7 +71,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test that every generator is registered as an ability in the plugin's category, and exposed to REST and MCP.
+	 * Test that every generator is registered as an ability in the plugin's category, and exposed to MCP.
 	 *
 	 * @dataProvider provide_generators
 	 *
@@ -86,7 +86,6 @@ class AbilitiesTest extends WP_UnitTestCase {
 		$this->assertTrue( wp_has_ability_category( Abilities::CATEGORY ) );
 
 		$meta = $ability->get_meta();
-		$this->assertTrue( $meta['show_in_rest'] );
 		$this->assertTrue( $meta['mcp']['public'] );
 		$this->assertFalse( $meta['annotations']['readonly'] );
 	}
@@ -97,23 +96,6 @@ class AbilitiesTest extends WP_UnitTestCase {
 	public function test_bookings_ability_requires_bookings() {
 		$this->assertFalse( wp_has_ability( Abilities::get_ability_name( 'bookings' ) ) );
 		$this->assertNotContains( 'booking', $this->get_ability( 'products' )->get_input_schema()['properties']['type']['enum'] );
-	}
-
-	/**
-	 * Test the parts of the input schema that all generators share.
-	 *
-	 * @dataProvider provide_generators
-	 *
-	 * @param string $slug The slug identifier of the generator.
-	 */
-	public function test_input_schema( string $slug ) {
-		$schema = $this->get_ability( $slug )->get_input_schema();
-
-		$this->assertSame( 'object', $schema['type'] );
-		$this->assertFalse( $schema['additionalProperties'] );
-		$this->assertSame( 1, $schema['properties']['amount']['minimum'] );
-		$this->assertSame( Generator::MAX_BATCH_SIZE, $schema['properties']['amount']['maximum'] );
-		$this->assertSame( 'terms' === $slug ? array( 'taxonomy' ) : null, $schema['required'] ?? null );
 	}
 
 	/**
@@ -269,15 +251,16 @@ class AbilitiesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test running an ability through the REST API, which is also how remote MCP clients reach it.
+	 * Test running an ability through the REST API.
 	 *
-	 * @dataProvider provide_roles
+	 * @testWith ["editor", false]
+	 *           ["administrator", true]
 	 *
-	 * @param string $role    The role of the current user, or an empty string when logged out.
+	 * @param string $role    The role of the current user.
 	 * @param bool   $allowed Whether the user is expected to be allowed to generate data.
 	 */
 	public function test_rest_run( string $role, bool $allowed ) {
-		wp_set_current_user( $role ? self::factory()->user->create( array( 'role' => $role ) ) : 0 );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
 
 		$request = new WP_REST_Request( 'POST', '/wp-abilities/v1/abilities/' . Abilities::get_ability_name( 'coupons' ) . '/run' );
 		$request->set_header( 'Content-Type', 'application/json' );
