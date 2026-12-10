@@ -186,10 +186,10 @@ class AbilitiesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test that the amount is optional.
+	 * Test that an ability without required args runs without any input.
 	 */
-	public function test_execute_uses_default_amount() {
-		$result = $this->get_ability( 'coupons' )->execute( array() );
+	public function test_execute_without_input_uses_default_amount() {
+		$result = $this->get_ability( 'coupons' )->execute();
 
 		$this->assertSame( Abilities::DEFAULT_AMOUNT, $result['generated'] );
 	}

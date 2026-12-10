@@ -296,14 +296,20 @@ class Abilities {
 			'maximum'     => Generator\Generator::MAX_BATCH_SIZE,
 		);
 
-		// An empty `required` list is left out, because not all JSON Schema drafts allow it.
-		return array_filter(
-			array(
-				'type'       => 'object',
-				'properties' => array( 'amount' => $amount ) + $generator['properties'],
-				'required'   => $generator['required'] ?? array(),
-			)
-		) + array( 'additionalProperties' => false );
+		$schema = array(
+			'type'                 => 'object',
+			'properties'           => array( 'amount' => $amount ) + $generator['properties'],
+			'additionalProperties' => false,
+		);
+
+		if ( empty( $generator['required'] ) ) {
+			// Lets the ability run without any input.
+			$schema['default'] = array();
+		} else {
+			$schema['required'] = $generator['required'];
+		}
+
+		return $schema;
 	}
 
 	/**
