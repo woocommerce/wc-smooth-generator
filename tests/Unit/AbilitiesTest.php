@@ -61,7 +61,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 	 *
 	 * @return array[]
 	 */
-	public function provide_generators() {
+	public static function provide_generators() {
 		return array_map(
 			function ( $slug ) {
 				return array( $slug );
@@ -176,7 +176,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 	 *
 	 * @return array[]
 	 */
-	public function provide_invalid_input() {
+	public static function provide_invalid_input() {
 		return array(
 			'amount over the batch size' => array( 'coupons', array( 'amount' => Generator::MAX_BATCH_SIZE + 1 ) ),
 			'amount of zero'             => array( 'coupons', array( 'amount' => 0 ) ),
@@ -213,7 +213,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 	 *
 	 * @return array[]
 	 */
-	public function provide_roles() {
+	public static function provide_roles() {
 		return array(
 			'logged out'    => array( '', false ),
 			'customer'      => array( 'customer', false ),

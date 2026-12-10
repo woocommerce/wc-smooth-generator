@@ -39,6 +39,9 @@ validate_file_exists( "{$wc_dir}/woocommerce.php" );
 // Require the composer autoloader.
 require_once dirname( __DIR__ ) . '/vendor/autoload.php';
 
+// Stand in for WP-CLI, so that the plugin registers its commands and they can be tested.
+require_once __DIR__ . '/stubs/wp-cli.php';
+
 // Give access to tests_add_filter() function.
 require_once "{$wp_tests_dir}/includes/functions.php";
 
