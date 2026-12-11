@@ -72,7 +72,7 @@ class Booking extends Generator {
 	 * @param bool  $save       Save the object before returning or not.
 	 * @param array $assoc_args Arguments passed via the CLI for additional customization.
 	 *
-	 * @return int|array|\WP_Error Booking ID when $save is true, unsaved booking data array when $save is false, or WP_Error on failure.
+	 * @return int|array|false|\WP_Error Booking ID when $save is true, unsaved booking data array when $save is false, false when the product isn't available at the chosen time, or WP_Error on failure.
 	 */
 	public static function generate( $save = true, array $assoc_args = array() ) {
 		$check = self::check_dependencies();
@@ -155,6 +155,11 @@ class Booking extends Generator {
 			return $booking;
 		}
 
+		// The helper returns false when the product isn't available at the chosen time. Going on would save an empty booking and its order.
+		if ( ! $booking ) {
+			return false;
+		}
+
 		$booking_id = is_object( $booking ) ? $booking->get_id() : $booking;
 
 		// Create an associated order if requested.
@@ -183,7 +188,7 @@ class Booking extends Generator {
 	 * @param int   $amount The number of bookings to create.
 	 * @param array $args   Additional args for booking creation.
 	 *
-	 * @return int[]|\WP_Error
+	 * @return array|\WP_Error Booking IDs, with false in place of each booking that couldn't be created.
 	 */
 	public static function batch( $amount, array $args = array() ) {
 		$check = self::check_dependencies();
