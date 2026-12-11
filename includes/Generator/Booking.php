@@ -306,6 +306,7 @@ class Booking extends Generator {
 
 		$booking_data['start_date'] = $dates['start'];
 		$booking_data['end_date']   = $dates['end'];
+		$booking_data['all_day']    = $dates['all_day'];
 
 		return $booking_data;
 	}
@@ -343,7 +344,7 @@ class Booking extends Generator {
 	 * @param string              $date_end    Upper bound date string (Y-m-d).
 	 * @param int                 $resource_id The resource to book, or 0.
 	 *
-	 * @return array|null Array with 'start' and 'end' as timestamps, or null if the product has no block on the random day.
+	 * @return array|null Array with 'start' and 'end' as timestamps and 'all_day', or null if the product has no block on the random day.
 	 */
 	private static function get_random_booking_dates( $product, $date_start, $date_end, $resource_id = 0 ) {
 		$start_bound = strtotime( $date_start );
@@ -391,10 +392,15 @@ class Booking extends Generator {
 
 		$start_timestamp = $blocks[ array_rand( $blocks ) ];
 		$duration        = max( 1, $product->get_duration() );
+		$duration_unit   = $product->get_duration_unit();
+
+		// Like the Bookings booking form, book whole days and months as all-day bookings that end a second before the next block.
+		$all_day = in_array( $duration_unit, array( 'day', 'month' ), true );
 
 		return array(
-			'start' => $start_timestamp,
-			'end'   => strtotime( "+{$duration} {$product->get_duration_unit()}", $start_timestamp ),
+			'start'   => $start_timestamp,
+			'end'     => strtotime( "+{$duration} {$duration_unit}" . ( $all_day ? ' -1 second' : '' ), $start_timestamp ),
+			'all_day' => $all_day,
 		);
 	}
 
