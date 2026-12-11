@@ -269,7 +269,8 @@ class Settings {
 					} else if ( 'complete' === data.smoothgenerator_async_job_progress && $progress.is( ':visible' ) ) {
 						const max     = parseInt( $progress.prop( 'max' ) );
 						const result  = data.smoothgenerator_async_job_result;
-						const created = result ? parseInt( result.processed ) : max;
+						// Without a final count, the job ended some other way, like repeated errors: keep what the bar shows.
+						const created = result ? parseInt( result.processed ) : parseInt( $progress.prop( 'value' ) ) || 0;
 
 						$progress.prop( 'value', created );
 						if ( created < max ) {
