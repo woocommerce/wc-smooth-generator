@@ -140,7 +140,7 @@ class Booking extends Generator {
 				return $booking_data;
 			}
 
-			$booking = create_wc_booking( $booking_data['product_id'], $booking_data, $status, true );
+			$booking = self::create_booking( $booking_data, $status );
 		}
 
 		if ( is_wp_error( $booking ) ) {
@@ -312,6 +312,32 @@ class Booking extends Generator {
 		$booking_data['end_date']   = $dates['end'];
 
 		return $booking_data;
+	}
+
+	/**
+	 * Save a booking, checking availability through WooCommerce Bookings for slots from now on.
+	 *
+	 * Bookings never finds a past slot available, so a past booking is saved without the check,
+	 * the way a booking can be moved into the past in wp-admin.
+	 *
+	 * @param array  $booking_data Booking data, as built by get_random_booking_data().
+	 * @param string $status       The booking status.
+	 *
+	 * @return \WC_Booking|false|\WP_Error The booking, or false if the slot isn't available.
+	 */
+	private static function create_booking( array $booking_data, $status ) {
+		// Bookings stores times as timestamps of the site's local time.
+		if ( $booking_data['start_date'] >= current_time( 'timestamp' ) ) { // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
+			return create_wc_booking( $booking_data['product_id'], $booking_data, $status, true );
+		}
+
+		$booking = get_wc_booking( $booking_data );
+
+		if ( $booking ) {
+			$booking->create( $status );
+		}
+
+		return $booking;
 	}
 
 	/**
