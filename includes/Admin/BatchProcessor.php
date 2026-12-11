@@ -69,11 +69,12 @@ class BatchProcessor implements BatchProcessorInterface {
 	/**
 	 * Update the state of the current job.
 	 *
-	 * @param int $processed The amount to change the state values by.
+	 * @param int  $processed The amount to change the state values by.
+	 * @param bool $stop      Whether to end the job, leaving nothing pending.
 	 *
 	 * @return AsyncJob|\WP_Error
 	 */
-	public static function update_current_job( int $processed ) {
+	public static function update_current_job( int $processed, bool $stop = false ) {
 		$current_job = self::get_current_job();
 
 		if ( ! $current_job instanceof AsyncJob ) {
@@ -84,7 +85,7 @@ class BatchProcessor implements BatchProcessorInterface {
 		}
 
 		$current_job->processed += $processed;
-		$current_job->pending    = max( $current_job->pending - $processed, 0 );
+		$current_job->pending    = $stop ? 0 : max( $current_job->pending - $processed, 0 );
 
 		update_option( self::OPTION_KEY, $current_job, false );
 
@@ -200,7 +201,19 @@ class BatchProcessor implements BatchProcessorInterface {
 			throw new \Exception( $result->get_error_message() );
 		}
 
-		self::update_current_job( count( $result ) );
+		// Count only what was created: the bookings generator returns false for a booking without an available slot.
+		// Anything that failed stays pending for the next batch.
+		$generated = count( array_filter( $result ) );
+
+		// A batch that creates nothing would fail the same way again, so the job ends there.
+		if ( ! $generated ) {
+			wc_get_logger()->warning(
+				sprintf( 'Stopped generating %s: a batch of %d generated nothing.', $slug, $amount ),
+				array( 'source' => 'wc-smooth-generator' )
+			);
+		}
+
+		self::update_current_job( $generated, ! $generated );
 	}
 
 	/**
