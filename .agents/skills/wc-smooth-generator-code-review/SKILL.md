@@ -44,6 +44,8 @@ wp wc generate orders 100 --status=completed --refund-ratio=0.3    # exactly 30 
 
 - [ ] Code paths that touch WooCommerce Bookings classes are guarded by `Booking::is_bookings_active()` or `Booking::is_bookings_experimental_active()`.
 - [ ] The plugin still loads and the test suite still passes without WooCommerce Bookings installed.
+- [ ] Booking dates come from the product's blocks, and `Booking::generate()` gives up after `Booking::MAX_SLOT_ATTEMPTS` slots.
+- [ ] WP-CLI flags are not named with a `no-` prefix. WP-CLI reads `--no-foo` as `foo=false`, so a negatable flag is declared as `foo`.
 
 ## CLI and admin UI
 
