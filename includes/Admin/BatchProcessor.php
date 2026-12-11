@@ -18,6 +18,11 @@ class BatchProcessor implements BatchProcessorInterface {
 	const OPTION_KEY = 'smoothgenerator_async_job';
 
 	/**
+	 * The number of batches in a row that may generate nothing before the job ends.
+	 */
+	const MAX_EMPTY_BATCHES = 3;
+
+	/**
 	 * Get the state of the current job.
 	 *
 	 * @return ?AsyncJob Null if there is no current job.
@@ -69,12 +74,14 @@ class BatchProcessor implements BatchProcessorInterface {
 	/**
 	 * Update the state of the current job.
 	 *
-	 * @param int  $processed The amount to change the state values by.
-	 * @param bool $stop      Whether to end the job, leaving nothing pending.
+	 * A job ends early after MAX_EMPTY_BATCHES batches in a row that generated nothing,
+	 * since retrying would most likely fail the same way.
+	 *
+	 * @param int $processed The amount to change the state values by.
 	 *
 	 * @return AsyncJob|\WP_Error
 	 */
-	public static function update_current_job( int $processed, bool $stop = false ) {
+	public static function update_current_job( int $processed ) {
 		$current_job = self::get_current_job();
 
 		if ( ! $current_job instanceof AsyncJob ) {
@@ -84,8 +91,24 @@ class BatchProcessor implements BatchProcessorInterface {
 			);
 		}
 
-		$current_job->processed += $processed;
-		$current_job->pending    = $stop ? 0 : max( $current_job->pending - $processed, 0 );
+		$current_job->processed    += $processed;
+		$current_job->pending       = max( $current_job->pending - $processed, 0 );
+		$current_job->empty_batches = $processed ? 0 : $current_job->empty_batches + 1;
+
+		if ( $current_job->pending && $current_job->empty_batches >= self::MAX_EMPTY_BATCHES ) {
+			wc_get_logger()->warning(
+				sprintf(
+					'Stopped generating %1$s after %2$d of %3$d: %4$d batches in a row generated nothing.',
+					$current_job->generator_slug,
+					$current_job->processed,
+					$current_job->amount,
+					$current_job->empty_batches
+				),
+				array( 'source' => 'wc-smooth-generator' )
+			);
+
+			$current_job->pending = 0;
+		}
 
 		update_option( self::OPTION_KEY, $current_job, false );
 
@@ -203,17 +226,7 @@ class BatchProcessor implements BatchProcessorInterface {
 
 		// Count only what was created: the bookings generator returns false for a booking without an available slot.
 		// Anything that failed stays pending for the next batch.
-		$generated = count( array_filter( $result ) );
-
-		// A batch that creates nothing would fail the same way again, so the job ends there.
-		if ( ! $generated ) {
-			wc_get_logger()->warning(
-				sprintf( 'Stopped generating %s: a batch of %d generated nothing.', $slug, $amount ),
-				array( 'source' => 'wc-smooth-generator' )
-			);
-		}
-
-		self::update_current_job( $generated, ! $generated );
+		self::update_current_job( count( array_filter( $result ) ) );
 	}
 
 	/**

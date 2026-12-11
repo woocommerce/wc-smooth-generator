@@ -24,13 +24,19 @@ class BatchProcessorTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test that a job ends when a batch generates nothing, instead of retrying the same batch forever.
+	 * Test that a job ends after a few batches in a row generate nothing, instead of retrying forever.
 	 */
-	public function test_job_ends_when_a_batch_generates_nothing() {
+	public function test_job_ends_after_batches_that_generate_nothing() {
 		// Orders can't be generated without products.
 		BatchProcessor::create_new_job( 'orders', 5 );
 
 		$processor = new BatchProcessor();
+
+		for ( $batch = 1; $batch < BatchProcessor::MAX_EMPTY_BATCHES; $batch++ ) {
+			$processor->process_batch( $processor->get_next_batch_to_process( 5 ) );
+			$this->assertSame( 5, $processor->get_total_pending_count(), "Pending after empty batch {$batch}" );
+		}
+
 		$processor->process_batch( $processor->get_next_batch_to_process( 5 ) );
 
 		$this->assertSame( 0, $processor->get_total_pending_count() );
