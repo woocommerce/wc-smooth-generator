@@ -172,6 +172,15 @@ wp wc generate terms product_cat 10 --parent=123
 | `--max-depth=<levels>` | Maximum hierarchy depth (1-5). Only applies to `product_cat`. Default: `1` (flat) |
 | `--parent=<term_id>` | Create all terms as children of this existing term ID. Only applies to `product_cat` |
 
+### JSON output
+
+Every command accepts `--format=json`. Stdout then holds only a single JSON object with the IDs of the generated objects. On failure the command exits with a non-zero status and prints the error to stderr; objects generated before the failure stay in the store and are not listed. Add `--quiet` to also silence messages that other plugins send through the WP-CLI logger while the objects are generated.
+
+```bash
+wp wc generate products 3 --type=simple --format=json
+# {"generator":"products","requested":3,"generated":3,"ids":[35,36,37]}
+```
+
 ## Programmatic usage
 
 All generators live in the `WC\SmoothGenerator\Generator` namespace and expose `generate()` and `batch()` static methods.

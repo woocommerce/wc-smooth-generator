@@ -49,6 +49,7 @@ wp wc generate orders 100 --status=completed --refund-ratio=0.3    # exactly 30 
 
 - [ ] New or changed options are declared in the `WP_CLI::add_command()` synopsis in `includes/CLI.php`, with matching defaults.
 - [ ] New generators are registered in `Router::GENERATORS`.
+- [ ] With `--format=json`, stdout holds only the JSON document. Generators and handlers print nothing else there.
 - [ ] Admin form handlers keep their nonce check (`check_admin_referer`) and sanitize input.
 
 ## Docs and housekeeping
