@@ -101,7 +101,8 @@ class Router {
 				return $result;
 			}
 
-			array_push( $ids, ...$result );
+			// The bookings generator reports a booking it couldn't create as false.
+			array_push( $ids, ...array_filter( $result ) );
 		}
 
 		if ( 'orders' === $generator_slug && $amount > 0 && ! $ids ) {
