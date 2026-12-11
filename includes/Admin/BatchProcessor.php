@@ -23,6 +23,11 @@ class BatchProcessor implements BatchProcessorInterface {
 	const MAX_EMPTY_BATCHES = 3;
 
 	/**
+	 * The key of the transient that keeps the final state of the last finished job for the admin screen.
+	 */
+	const RESULT_TRANSIENT_KEY = 'smoothgenerator_async_job_result';
+
+	/**
 	 * Get the state of the current job.
 	 *
 	 * @return ?AsyncJob Null if there is no current job.
@@ -65,6 +70,7 @@ class BatchProcessor implements BatchProcessorInterface {
 		) );
 
 		update_option( self::OPTION_KEY, $job, false );
+		delete_transient( self::RESULT_TRANSIENT_KEY );
 
 		wc_get_container()->get( BatchProcessingController::class )->enqueue_processor( self::class );
 
@@ -111,6 +117,11 @@ class BatchProcessor implements BatchProcessorInterface {
 		}
 
 		update_option( self::OPTION_KEY, $current_job, false );
+
+		// The job is removed once nothing is pending, so keep its final counts for the progress bar.
+		if ( ! $current_job->pending ) {
+			set_transient( self::RESULT_TRANSIENT_KEY, $current_job, HOUR_IN_SECONDS );
+		}
 
 		return $current_job;
 	}
