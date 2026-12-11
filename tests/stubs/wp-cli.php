@@ -21,7 +21,16 @@ namespace {
 		 */
 		public static $stdout = array();
 
-		public static function add_command( $name, $command, $args = array() ) {}
+		/**
+		 * Registration arguments of each command, keyed by command name.
+		 *
+		 * @var array[]
+		 */
+		public static $commands = array();
+
+		public static function add_command( $name, $command, $args = array() ) {
+			self::$commands[ $name ] = $args;
+		}
 
 		public static function line( $message = '' ) {
 			self::$stdout[] = $message;

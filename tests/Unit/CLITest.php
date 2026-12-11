@@ -108,6 +108,19 @@ class CLITest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that no flag is declared with a "no-" prefix, which WP-CLI reads as the negation of the flag that follows.
+	 */
+	public function test_no_flag_name_starts_with_no() {
+		$this->assertArrayHasKey( 'wc generate bookings', WP_CLI::$commands );
+
+		foreach ( WP_CLI::$commands as $name => $command ) {
+			foreach ( $command['synopsis'] as $param ) {
+				$this->assertStringStartsNotWith( 'no-', $param['name'], "wp {$name}" );
+			}
+		}
+	}
+
+	/**
 	 * Test that a failed job exits with an error instead of printing JSON.
 	 */
 	public function test_json_format_reports_errors() {
