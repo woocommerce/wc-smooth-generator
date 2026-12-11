@@ -9,7 +9,7 @@ WordPress plugin that generates realistic WooCommerce products, orders, customer
 - `wc-smooth-generator.php`: plugin header (version, "tested up to" values) and bootstrap.
 - `includes/CLI.php`: WP-CLI handlers plus the `WP_CLI::add_command()` synopsis for every command.
 - `includes/Router.php`: maps generator slugs to classes (`Router::GENERATORS`). `Router::generate_batch()` runs one batch and `Router::generate()` runs a whole job in batches and summarizes it. WP-CLI, the abilities, and the admin UI dispatch through it.
-- `includes/Abilities.php`: registers each generator as an ability (Abilities API, WordPress 6.9+). The input schemas in `Abilities::get_generators()` mirror the CLI options.
+- `includes/Abilities.php`: registers each generator as an ability (Abilities API, WordPress 6.9+). The args in `Abilities::get_generators()` mirror the CLI options; the input schemas list them with underscores instead of hyphens.
 - `includes/Generator/`: one class per generator, all extending `Generator\Generator`. `OrderAttribution` and `CustomerInfo` are helpers.
 - `includes/Admin/`: admin page (`Settings`) and background jobs (`AsyncJob`, `BatchProcessor`).
 - `tests/Unit/`: PHPUnit tests on the WordPress test library (`WP_UnitTestCase`). `tests/stubs/wp-cli.php` stands in for WP-CLI so that commands can run in tests.
@@ -56,7 +56,7 @@ npm run build                              # release zip; removes dev dependenci
 1. Add or extend the class in `includes/Generator/`.
 2. Register new generator slugs in `Router::GENERATORS`. The router and the admin UI call `batch( $amount, $args )`, so a generator used through them needs that signature (`Term::batch()` takes the taxonomy second; the router passes it the `taxonomy` arg).
 3. Add the handler and the `WP_CLI::add_command()` synopsis in `includes/CLI.php`. A handler validates its options and hands over to `CLI::generate()`; its synopsis ends with `CLI::FORMAT_SYNOPSIS`.
-4. Add it to `Abilities::get_generators()`: a new generator as an entry, a new option as a property under the name of the CLI option.
+4. Add it to `Abilities::get_generators()`: a new generator as an entry, a new option as a property under the name of the CLI option (the input schema turns its hyphens into underscores).
 5. Add admin UI controls in `includes/Admin/Settings.php` only if the feature needs them.
 6. Document it in `README.md` (examples, options table, programmatic usage, hooks).
 7. Add tests under `tests/Unit/Generator/`.
