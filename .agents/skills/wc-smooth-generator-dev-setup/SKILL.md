@@ -47,7 +47,7 @@ bash bin/install-wp-tests.sh <db-name> <db-user> <db-pass> [db-host] [wp-version
 
 Use a dedicated database name: if `<db-name>` already exists, the script asks before dropping and recreating it. Pass `true` as a sixth argument to skip database creation.
 
-The script installs WordPress to `$TMPDIR/wordpress` and the test library to `$TMPDIR/wordpress-tests-lib`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to use other locations.
+The script installs WordPress to `$TMPDIR/wordpress` and the test library to `$TMPDIR/wordpress-tests-lib` (`/tmp` when `TMPDIR` is unset). Set `WP_CORE_DIR` and `WP_TESTS_DIR` to use other locations.
 
 `tests/bootstrap.php` looks for WooCommerce in this order:
 

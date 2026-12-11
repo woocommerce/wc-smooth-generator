@@ -38,7 +38,7 @@ npm run build                              # release zip; removes dev dependenci
 
 ## Generator behavior to preserve
 
-- **Batch limit.** `Generator::MAX_BATCH_SIZE` is 100 and `batch()` returns a `WP_Error` above it. Callers split larger amounts into chunks and pass the chunk size to `batch()`, as the product and order handlers in `includes/CLI.php` do.
+- **Batch limit.** `Generator::MAX_BATCH_SIZE` is 100 and `batch()` returns a `WP_Error` above it. Callers split larger amounts into chunks and pass the chunk size to `batch()`, as the handlers in `includes/CLI.php` do.
 - **Initialization.** Every `generate()` calls `parent::maybe_initialize_generators()` before using Faker or saving anything. It creates the shared Faker instance and disables WooCommerce transactional emails.
 - **Progress hooks.** Each generator fires `smoothgenerator_{object}_generated` for every object it saves. The CLI progress bars tick on these actions, so a generator that skips its action looks stalled.
 - **Exact ratios.** `Order::batch()` uses selection without replacement, tracked with counters instead of arrays of indices, so `--coupon-ratio` gives an exact count per batch (per chunk of 100 from the CLI). Exactness only exists in `batch()`; direct `Order::generate()` calls do not get exact counts.
@@ -59,7 +59,7 @@ npm run build                              # release zip; removes dev dependenci
 
 ## Skills
 
-Step-by-step procedures live in `.agents/skills/<name>/SKILL.md`. Each entry in `.claude/skills/` is a symlink to the matching directory so Claude Code discovers the same files. Add a symlink when adding a skill.
+Step-by-step procedures live in `.agents/skills/<name>/SKILL.md`. Each entry in `.claude/skills/` is a symlink to the matching directory so Claude Code discovers the same files. Add a symlink when adding a skill. On checkouts without symlink support (`core.symlinks=false`, common on Windows) the entries arrive as text files, so read `.agents/skills/` directly.
 
 - `wc-smooth-generator-dev-setup`: local environment and test suite setup.
 - `wc-smooth-generator-code-review`: project-specific review checklist.

@@ -10,13 +10,13 @@ Get the new version number from the user before starting. Replace `x.x.x` below.
 ## 1. Release branch
 
 ```bash
-git fetch origin trunk
+git fetch origin trunk --tags
 git checkout -b release-x.x.x origin/trunk
 ```
 
 ## 2. Changelog
 
-List what merged since the last release:
+List what merged since the last release (`gh release view --json tagName --jq .tagName` prints its tag):
 
 ```bash
 git log --oneline <last-tag>..origin/trunk
@@ -40,6 +40,8 @@ YYYY-MM-DD - version x.x.x
 Commit as "Prepare release x.x.x" and push the branch.
 
 ## 4. Build and test the zip
+
+`composer archive` packs the working directory, so untracked files would ship. Check that `git status --short` prints nothing, then:
 
 ```bash
 npm run build
@@ -70,7 +72,7 @@ Publish only after the release PR is merged, so the tag includes the version bum
 gh release create x.x.x wc-smooth-generator.zip --target trunk --title "Version x.x.x" --generate-notes
 ```
 
-Earlier releases follow the same shape: tag `x.x.x` (no `v` prefix), title "Version x.x.x", and `wc-smooth-generator.zip` attached. If commits landed on `trunk` after the release PR, rebuild the zip from `trunk` first.
+Earlier releases follow the same shape: tag `x.x.x` (no `v` prefix), title "Version x.x.x", and `wc-smooth-generator.zip` attached. Attach a zip built from the merged `trunk` commit: repeat step 4 there if anything changed after the tested build.
 
 ## Checklist
 
