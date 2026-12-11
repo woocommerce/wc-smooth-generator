@@ -363,6 +363,15 @@ class Booking extends Generator {
 		// From today on, it also leaves out blocks that have started or fall outside the product's booking window.
 		$blocks = array_keys( $product->get_blocks_in_range( $day, $day + DAY_IN_SECONDS - 1, array(), $resource_id, array(), $day < self::get_today() ) );
 
+		// A month block starts on the 1st, which can fall before the range.
+		$range_start = strtotime( 'midnight', $start_bound );
+		$blocks      = array_filter(
+			$blocks,
+			function ( $block ) use ( $range_start ) {
+				return $block >= $range_start;
+			}
+		);
+
 		// Prefer blocks that start within business hours, 8 AM to 6 PM.
 		$business_blocks = array_filter(
 			$blocks,
