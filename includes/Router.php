@@ -69,7 +69,7 @@ class Router {
 	/**
 	 * Generate any number of objects, split into batches, and summarize what was created.
 	 *
-	 * This is the entry point for callers that run a whole job in one go (WP-CLI, abilities).
+	 * This is the entry point for callers that run a whole job in one go, like WP-CLI.
 	 *
 	 * @param string $generator_slug The slug identifier of the generator to use.
 	 * @param int    $amount         The number of objects to generate.
