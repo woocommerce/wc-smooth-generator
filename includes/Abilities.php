@@ -8,9 +8,9 @@
 namespace WC\SmoothGenerator;
 
 /**
- * Describes each generator as an ability, so that AI agents and other tools can discover and run them.
+ * Registers each generator as an ability, so that AI agents and other tools can discover and run them.
  *
- * The Abilities API ships with WordPress 6.9.
+ * The Abilities API ships with WordPress 6.9. The hooks used here never fire on older versions.
  */
 class Abilities {
 	/**
@@ -22,6 +22,107 @@ class Abilities {
 	 * The number of objects to generate when no amount is specified.
 	 */
 	const DEFAULT_AMOUNT = 10;
+
+	/**
+	 * Set up hooks.
+	 */
+	public static function init() {
+		add_action( 'wp_abilities_api_categories_init', array( __CLASS__, 'register_category' ) );
+		add_action( 'wp_abilities_api_init', array( __CLASS__, 'register_abilities' ) );
+	}
+
+	/**
+	 * Register the category for the generator abilities.
+	 */
+	public static function register_category() {
+		wp_register_ability_category(
+			self::CATEGORY,
+			array(
+				'label'       => 'WooCommerce Smooth Generator',
+				'description' => 'Generate randomized WooCommerce data for testing.',
+			)
+		);
+	}
+
+	/**
+	 * Register one ability per generator.
+	 */
+	public static function register_abilities() {
+		foreach ( self::get_generators() as $slug => $generator ) {
+			wp_register_ability(
+				self::get_ability_name( $slug ),
+				array(
+					'label'               => "Generate {$slug}",
+					'description'         => $generator['description'],
+					'category'            => self::CATEGORY,
+					'input_schema'        => self::get_input_schema( $slug, $generator ),
+					'output_schema'       => self::get_output_schema(),
+					'execute_callback'    => static function ( $input = array() ) use ( $slug ) {
+						return self::generate( $slug, $input );
+					},
+					'permission_callback' => array( __CLASS__, 'can_generate' ),
+					'meta'                => array(
+						'show_in_rest' => true,
+						'mcp'          => array(
+							'public' => true,
+							'type'   => 'tool',
+						),
+						'annotations'  => array(
+							'readonly'    => false,
+							'destructive' => false,
+							'idempotent'  => false,
+						),
+					),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Get the name of the ability for a generator.
+	 *
+	 * @param string $generator_slug The slug identifier of the generator.
+	 *
+	 * @return string
+	 */
+	public static function get_ability_name( string $generator_slug ) {
+		return self::CATEGORY . '/generate-' . $generator_slug;
+	}
+
+	/**
+	 * Check whether the current user is allowed to generate data.
+	 *
+	 * This is the capability that the admin screen requires. The generators don't check any capabilities themselves.
+	 *
+	 * @return bool
+	 */
+	public static function can_generate() {
+		return current_user_can( 'install_plugins' );
+	}
+
+	/**
+	 * Run a generator with the input of an ability.
+	 *
+	 * @param string $generator_slug The slug identifier of the generator to use.
+	 * @param mixed  $input          The ability input, already validated against the input schema: the amount, plus the same args that the WP-CLI command takes.
+	 *
+	 * @return array|\WP_Error
+	 */
+	public static function generate( string $generator_slug, $input ) {
+		// A generator that isn't exposed has no args. For a valid amount, the router or the generator reports why it can't run.
+		$generator = self::get_generators()[ $generator_slug ] ?? array( 'properties' => array() );
+
+		// WordPress only sanitizes ability input since 7.2. Before that, a value like the string "false" would arrive as is and count as true.
+		$args = rest_sanitize_value_from_schema( $input, self::get_input_schema( $generator_slug, $generator ) );
+
+		$amount = $args['amount'] ?? self::DEFAULT_AMOUNT;
+		unset( $args['amount'] );
+
+		// A full batch can take longer than the default time limit of a web request.
+		wc_set_time_limit( 0 );
+
+		return Router::generate( $generator_slug, $amount, $args );
+	}
 
 	/**
 	 * Get the generators to expose, with the args each of them accepts.
