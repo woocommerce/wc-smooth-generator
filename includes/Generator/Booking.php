@@ -77,7 +77,7 @@ class Booking extends Generator {
 	 * @param bool  $save       Save the object before returning or not.
 	 * @param array $assoc_args Arguments passed via the CLI for additional customization.
 	 *
-	 * @return int|array|false|\WP_Error Booking ID when $save is true, unsaved booking data array when $save is false, false when the product isn't available at the chosen time, or WP_Error on failure.
+	 * @return int|array|false|\WP_Error Booking ID when $save is true, unsaved booking data array when $save is false, false when none of the tried slots was available, or WP_Error on failure.
 	 */
 	public static function generate( $save = true, array $assoc_args = array() ) {
 		$check = self::check_dependencies();
@@ -141,10 +141,6 @@ class Booking extends Generator {
 			}
 
 			$booking = self::create_booking( $booking_data, $status );
-		}
-
-		if ( is_wp_error( $booking ) ) {
-			return $booking;
 		}
 
 		// No slot was available. Going on would save an empty booking and its order.
@@ -323,7 +319,7 @@ class Booking extends Generator {
 	 * @param array  $booking_data Booking data, as built by get_random_booking_data().
 	 * @param string $status       The booking status.
 	 *
-	 * @return \WC_Booking|false|\WP_Error The booking, or false if the slot isn't available.
+	 * @return \WC_Booking|false The booking, or false if the slot isn't available.
 	 */
 	private static function create_booking( array $booking_data, $status ) {
 		// Bookings stores times as timestamps of the site's local time.
