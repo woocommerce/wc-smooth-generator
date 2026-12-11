@@ -163,11 +163,11 @@ class CLI extends WP_CLI_Command {
 
 		$result = Router::generate( $generator_slug, $amount, $assoc_args );
 
-		$progress->finish();
-
 		if ( is_wp_error( $result ) ) {
 			WP_CLI::error( $result );
 		}
+
+		$progress->finish();
 
 		if ( $json ) {
 			WP_CLI::line( wp_json_encode( $result ) );
