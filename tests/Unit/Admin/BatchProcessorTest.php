@@ -8,6 +8,7 @@
 namespace WC\SmoothGenerator\Tests\Admin;
 
 use WC\SmoothGenerator\Admin\BatchProcessor;
+use WC\SmoothGenerator\Admin\Settings;
 use WP_UnitTestCase;
 
 /**
@@ -41,5 +42,26 @@ class BatchProcessorTest extends WP_UnitTestCase {
 
 		$this->assertSame( 0, $processor->get_total_pending_count() );
 		$this->assertSame( 0, BatchProcessor::get_current_job()->processed );
+	}
+
+	/**
+	 * Test that the admin screen gets the final count of a job that stopped early, after the job itself is gone.
+	 */
+	public function test_heartbeat_reports_the_final_count_of_a_stopped_job() {
+		BatchProcessor::create_new_job( 'orders', 5 );
+
+		$processor = new BatchProcessor();
+		for ( $batch = 1; $batch <= BatchProcessor::MAX_EMPTY_BATCHES; $batch++ ) {
+			$processor->process_batch( $processor->get_next_batch_to_process( 5 ) );
+		}
+
+		// The batch processing controller removes a job once nothing is pending.
+		BatchProcessor::delete_current_job();
+
+		$response = Settings::receive_heartbeat( array(), array( 'smoothgenerator' => 'check_async_job_progress' ), 'tools_page_smoothgenerator' );
+
+		$this->assertSame( 'complete', $response['smoothgenerator_async_job_progress'] );
+		$this->assertSame( 5, $response['smoothgenerator_async_job_result']->amount );
+		$this->assertSame( 0, $response['smoothgenerator_async_job_result']->processed );
 	}
 }
