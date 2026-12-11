@@ -104,7 +104,7 @@ class Abilities {
 	 * Run a generator with the input of an ability.
 	 *
 	 * @param string $generator_slug The slug identifier of the generator to use.
-	 * @param mixed  $input          The ability input, already validated against the input schema: the amount, plus the same args that the WP-CLI command takes.
+	 * @param mixed  $input          The ability input, already validated against the input schema: the amount, plus the args that the WP-CLI command takes.
 	 *
 	 * @return array|\WP_Error
 	 */
@@ -113,10 +113,19 @@ class Abilities {
 		$generator = self::get_generators()[ $generator_slug ] ?? array( 'properties' => array() );
 
 		// WordPress only sanitizes ability input since 7.2. Before that, a value like the string "false" would arrive as is and count as true.
-		$args = rest_sanitize_value_from_schema( $input, self::get_input_schema( $generator_slug, $generator ) );
+		$input = rest_sanitize_value_from_schema( $input, self::get_input_schema( $generator_slug, $generator ) );
 
-		$amount = $args['amount'] ?? self::DEFAULT_AMOUNT;
-		unset( $args['amount'] );
+		$amount = $input['amount'] ?? self::DEFAULT_AMOUNT;
+
+		// Back to the arg names that the generators know.
+		$args = array();
+		foreach ( array_keys( $generator['properties'] ) as $arg ) {
+			$property = self::get_property_name( $arg );
+
+			if ( isset( $input[ $property ] ) ) {
+				$args[ $arg ] = $input[ $property ];
+			}
+		}
 
 		// A full batch can take longer than the default time limit of a web request.
 		wc_set_time_limit( 0 );
@@ -127,7 +136,7 @@ class Abilities {
 	/**
 	 * Get the generators to expose, with the args each of them accepts.
 	 *
-	 * The args use the same names and values as the options of the WP-CLI commands.
+	 * The args use the same names and values as the options of the WP-CLI commands. The input schema lists them with underscores, see get_property_name().
 	 *
 	 * @return array[] Arrays with a description, properties and optionally required keys, indexed by generator slug.
 	 */
@@ -164,7 +173,7 @@ class Abilities {
 				'description' => 'Generate WooCommerce orders with randomized data, for testing. Requires at least one published product.',
 				'properties'  => array(
 					'date-start'             => $date + array( 'description' => 'Randomize the order date using this as the lower limit. Format as YYYY-MM-DD.' ),
-					'date-end'               => $date + array( 'description' => 'Randomize the order date using this as the upper limit. Only works in conjunction with date-start. Format as YYYY-MM-DD.' ),
+					'date-end'               => $date + array( 'description' => 'Randomize the order date using this as the upper limit. Only works in conjunction with date_start. Format as YYYY-MM-DD.' ),
 					'status'                 => array(
 						'type'        => 'string',
 						'description' => 'One status for all the generated orders. Defaults to a mix.',
@@ -279,6 +288,19 @@ class Abilities {
 	}
 
 	/**
+	 * Get the name of the input property for an arg.
+	 *
+	 * Args are named like the options of the WP-CLI commands, mostly with hyphens. Input properties use underscores, like those of other abilities.
+	 *
+	 * @param string $arg The name of the arg.
+	 *
+	 * @return string
+	 */
+	protected static function get_property_name( string $arg ) {
+		return str_replace( '-', '_', $arg );
+	}
+
+	/**
 	 * Get the input schema of the ability for a generator.
 	 *
 	 * @param string $generator_slug The slug identifier of the generator.
@@ -287,17 +309,23 @@ class Abilities {
 	 * @return array
 	 */
 	protected static function get_input_schema( string $generator_slug, array $generator ) {
-		$amount = array(
-			'type'        => 'integer',
-			'description' => "The number of {$generator_slug} to generate.",
-			'default'     => self::DEFAULT_AMOUNT,
-			'minimum'     => 1,
-			'maximum'     => Generator\Generator::MAX_BATCH_SIZE,
+		$properties = array(
+			'amount' => array(
+				'type'        => 'integer',
+				'description' => "The number of {$generator_slug} to generate.",
+				'default'     => self::DEFAULT_AMOUNT,
+				'minimum'     => 1,
+				'maximum'     => Generator\Generator::MAX_BATCH_SIZE,
+			),
 		);
+
+		foreach ( $generator['properties'] as $arg => $property ) {
+			$properties[ self::get_property_name( $arg ) ] = $property;
+		}
 
 		$schema = array(
 			'type'                 => 'object',
-			'properties'           => array( 'amount' => $amount ) + $generator['properties'],
+			'properties'           => $properties,
 			'additionalProperties' => false,
 		);
 
@@ -305,7 +333,7 @@ class Abilities {
 			// Lets the ability run without any input.
 			$schema['default'] = array();
 		} else {
-			$schema['required'] = $generator['required'];
+			$schema['required'] = array_map( array( __CLASS__, 'get_property_name' ), $generator['required'] );
 		}
 
 		return $schema;

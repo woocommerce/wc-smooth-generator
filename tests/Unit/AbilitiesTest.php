@@ -120,7 +120,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test that hyphenated args and false booleans reach the generator with their meaning intact.
+	 * Test that input properties reach the generator under its hyphenated arg names, and false booleans with their meaning intact.
 	 */
 	public function test_execute_passes_args_to_generator() {
 		Product::batch( 2, array( 'type' => 'simple' ) );
@@ -129,9 +129,9 @@ class AbilitiesTest extends WP_UnitTestCase {
 			array(
 				'amount'                 => 2,
 				'status'                 => 'on-hold',
-				'date-start'             => '2026-03-01',
-				'date-end'               => '2026-03-02',
-				'skip-order-attribution' => false,
+				'date_start'             => '2026-03-01',
+				'date_end'               => '2026-03-02',
+				'skip_order_attribution' => false,
 			)
 		);
 
@@ -155,7 +155,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 			array(
 				'amount'                 => '2',
 				'coupons'                => 'false',
-				'skip-order-attribution' => 'false',
+				'skip_order_attribution' => 'false',
 			)
 		);
 
@@ -201,10 +201,10 @@ class AbilitiesTest extends WP_UnitTestCase {
 		return array(
 			'amount over the batch size' => array( 'coupons', array( 'amount' => Generator::MAX_BATCH_SIZE + 1 ) ),
 			'amount of zero'             => array( 'coupons', array( 'amount' => 0 ) ),
-			'unknown arg'                => array( 'coupons', array( 'discount-type' => 'percent' ) ),
+			'arg name with hyphens'      => array( 'orders', array( 'coupon-ratio' => 0.5 ) ),
 			'unknown option'             => array( 'coupons', array( 'discount_type' => 'fixed_product' ) ),
-			'malformed date'             => array( 'orders', array( 'date-start' => 'yesterday' ) ),
-			'ratio over 1'               => array( 'orders', array( 'coupon-ratio' => 50 ) ),
+			'malformed date'             => array( 'orders', array( 'date_start' => 'yesterday' ) ),
+			'ratio over 1'               => array( 'orders', array( 'coupon_ratio' => 50 ) ),
 			'missing taxonomy'           => array( 'terms', array( 'amount' => 1 ) ),
 		);
 	}
