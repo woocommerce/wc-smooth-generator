@@ -105,6 +105,7 @@ tests/
     │   └── CouponTest.php     # Coupon generation tests
     ├── Util/                  # Utility class tests
     │   └── RandomRuntimeCacheTest.php
+    ├── AbilitiesTest.php      # Abilities API integration tests
     ├── CLITest.php            # WP-CLI command output tests
     ├── PluginTest.php         # Main plugin tests
     └── RouterTest.php         # Batching and result summary tests
