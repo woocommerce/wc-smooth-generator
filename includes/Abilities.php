@@ -181,7 +181,7 @@ class Abilities {
 					),
 					'coupons'                => array(
 						'type'        => 'boolean',
-						'description' => 'Apply a coupon to each generated order. Equivalent to a coupon-ratio of 1.',
+						'description' => 'Apply a coupon to each generated order. Equivalent to a coupon_ratio of 1.',
 					),
 					'coupon-ratio'           => array(
 						'type'        => 'number',
