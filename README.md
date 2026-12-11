@@ -119,6 +119,10 @@ wp wc generate bookings 30 --no-orders
 | `--product-id=<id>` | Use a specific bookable product for all bookings |
 | `--no-orders` | Skip creating associated WooCommerce orders (orders are created by default) |
 
+Each booking gets a slot from the product's own blocks (duration, first block time, and availability rules), preferably one that starts between 8 AM and 6 PM. Slots from now on go through the availability check of WooCommerce Bookings. When a slot is not available, the generator tries up to 10 random slots before it skips that booking, so a fully booked product can get fewer bookings than requested; the `generated` count of the [JSON output](#json-output) says how many were created. Bookings in the past are saved without the availability check, which WooCommerce Bookings only runs from today on, so past bookings can overlap.
+
+In the admin UI, the progress of a job counts only the objects that were created. Bookings that could not be created are tried again in the next batch, and the job stops early when a batch creates nothing. The reason is logged under the `wc-smooth-generator` source in WooCommerce > Status > Logs.
+
 ### Customers
 
 ```bash
@@ -199,7 +203,7 @@ $order = Generator\Order::generate( true, [ 'status' => 'completed' ] );
 // Generate and save a customer (returns WC_Customer or WP_Error).
 $customer = Generator\Customer::generate( true, [ 'country' => 'US', 'type' => 'person' ] );
 
-// Generate and save a booking (returns booking ID or WP_Error). Requires WooCommerce Bookings.
+// Generate and save a booking (returns booking ID, false when no available slot was found, or WP_Error). Requires WooCommerce Bookings.
 $booking_id = Generator\Booking::generate( true, [ 'status' => 'confirmed' ] );
 
 // Generate and save a bookable product (returns WC_Product_Booking or WP_Error). Requires WooCommerce Bookings.
@@ -241,7 +245,7 @@ $order_ids = Generator\Order::batch( 100, [
     'refund-ratio' => '0.2',
 ] );
 
-// Generate 20 bookings with associated orders.
+// Generate 20 bookings with associated orders. The result holds false for each booking that found no available slot.
 $booking_ids = Generator\Booking::batch( 20, [
     'date-start'  => '2026-04-01',
     'date-end'    => '2026-06-30',
