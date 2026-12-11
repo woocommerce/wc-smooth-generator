@@ -9,6 +9,7 @@ namespace WC\SmoothGenerator\Tests\Admin;
 
 use WC\SmoothGenerator\Admin\BatchProcessor;
 use WC\SmoothGenerator\Admin\Settings;
+use WC\SmoothGenerator\Generator\Product;
 use WP_UnitTestCase;
 
 /**
@@ -42,6 +43,28 @@ class BatchProcessorTest extends WP_UnitTestCase {
 
 		$this->assertSame( 0, $processor->get_total_pending_count() );
 		$this->assertSame( 0, BatchProcessor::get_current_job()->processed );
+	}
+
+	/**
+	 * Test that a batch that creates something resets the count of empty batches in a row.
+	 */
+	public function test_batch_with_results_resets_the_empty_batch_count() {
+		BatchProcessor::create_new_job( 'orders', 5 );
+
+		$processor = new BatchProcessor();
+		$processor->process_batch( $processor->get_next_batch_to_process( 1 ) );
+
+		$product = Product::generate( true, array( 'type' => 'simple' ) );
+		$processor->process_batch( $processor->get_next_batch_to_process( 1 ) );
+
+		$product->set_status( 'draft' );
+		$product->save();
+		for ( $batch = 1; $batch < BatchProcessor::MAX_EMPTY_BATCHES; $batch++ ) {
+			$processor->process_batch( $processor->get_next_batch_to_process( 1 ) );
+		}
+
+		$this->assertSame( 4, $processor->get_total_pending_count() );
+		$this->assertSame( 1, BatchProcessor::get_current_job()->processed );
 	}
 
 	/**
