@@ -15,6 +15,11 @@ namespace WC\SmoothGenerator\Generator;
 class Booking extends Generator {
 
 	/**
+	 * Number of random slots to try for a booking before giving up.
+	 */
+	const MAX_SLOT_ATTEMPTS = 10;
+
+	/**
 	 * Cache of bookable product IDs to avoid repeated queries.
 	 *
 	 * @var array
@@ -93,7 +98,7 @@ class Booking extends Generator {
 			)
 		);
 
-		// Get a bookable product.
+		// Check the requested product, or that there are bookable products to pick from.
 		$product_id = absint( $args['product-id'] );
 
 		if ( $product_id ) {
@@ -105,57 +110,44 @@ class Booking extends Generator {
 				);
 			}
 		} else {
-			$product_id = self::get_random_bookable_product_id();
-			if ( is_wp_error( $product_id ) ) {
-				return $product_id;
+			$random_product_id = self::get_random_bookable_product_id();
+			if ( is_wp_error( $random_product_id ) ) {
+				return $random_product_id;
 			}
-			$product = wc_get_product( $product_id );
 		}
 
 		// Get a customer.
 		$customer_id = self::get_random_customer_id();
 
-		// Generate booking dates.
-		$dates = self::get_random_booking_dates( $product, $args['date-start'], $args['date-end'] );
-
 		// Determine status.
 		$status = ! empty( $args['status'] ) ? $args['status'] : self::get_random_status();
 
-		// Build booking data.
-		$booking_data = array(
-			'product_id' => $product_id,
-			'start_date' => $dates['start'],
-			'end_date'   => $dates['end'],
-			'user_id'    => $customer_id,
-		);
+		$booking = false;
 
-		// Add person counts if the product supports them.
-		if ( method_exists( $product, 'get_has_persons' ) && $product->get_has_persons() ) {
-			$min_persons             = max( 1, $product->get_min_persons() );
-			$max_persons             = max( $min_persons, $product->get_max_persons() );
-			$booking_data['persons'] = wp_rand( $min_persons, $max_persons );
-		}
-
-		// Add resource if the product has resources.
-		if ( method_exists( $product, 'get_has_resources' ) && $product->get_has_resources() ) {
-			$resource_ids = $product->get_resource_ids();
-			if ( ! empty( $resource_ids ) ) {
-				$booking_data['resource_id'] = $resource_ids[ array_rand( $resource_ids ) ];
+		// A random slot can be taken or closed by the product's availability rules, so try several.
+		for ( $attempt = 0; $attempt < self::MAX_SLOT_ATTEMPTS && ! $booking; $attempt++ ) {
+			if ( ! $product_id ) {
+				$product = wc_get_product( self::get_random_bookable_product_id() );
 			}
-		}
 
-		if ( ! $save ) {
-			return $booking_data;
-		}
+			$booking_data = self::get_random_booking_data( $product, $customer_id, $args );
 
-		// Create the booking using WooCommerce Bookings' helper.
-		$booking = create_wc_booking( $product_id, $booking_data, $status, true );
+			if ( ! $booking_data ) {
+				continue;
+			}
+
+			if ( ! $save ) {
+				return $booking_data;
+			}
+
+			$booking = create_wc_booking( $booking_data['product_id'], $booking_data, $status, true );
+		}
 
 		if ( is_wp_error( $booking ) ) {
 			return $booking;
 		}
 
-		// The helper returns false when the product isn't available at the chosen time. Going on would save an empty booking and its order.
+		// No slot was available. Going on would save an empty booking and its order.
 		if ( ! $booking ) {
 			return false;
 		}
@@ -281,15 +273,58 @@ class Booking extends Generator {
 	}
 
 	/**
-	 * Generate random booking start and end dates based on product settings.
+	 * Build the data of a booking in a random slot of a product.
 	 *
-	 * @param \WC_Product_Booking $product    The bookable product.
-	 * @param string              $date_start Lower bound date string (Y-m-d).
-	 * @param string              $date_end   Upper bound date string (Y-m-d).
+	 * @param \WC_Product_Booking $product     The bookable product.
+	 * @param int                 $customer_id The customer user ID.
+	 * @param array               $args        Generator args, with 'date-start' and 'date-end'.
 	 *
-	 * @return array Array with 'start' and 'end' as Unix timestamps.
+	 * @return array|null Booking data, or null if the product has no block on the random day.
 	 */
-	private static function get_random_booking_dates( $product, $date_start, $date_end ) {
+	private static function get_random_booking_data( $product, $customer_id, array $args ) {
+		$booking_data = array(
+			'product_id' => $product->get_id(),
+			'user_id'    => $customer_id,
+		);
+
+		// Add person counts if the product supports them.
+		if ( method_exists( $product, 'get_has_persons' ) && $product->get_has_persons() ) {
+			$min_persons             = max( 1, $product->get_min_persons() );
+			$max_persons             = max( $min_persons, $product->get_max_persons() );
+			$booking_data['persons'] = wp_rand( $min_persons, $max_persons );
+		}
+
+		// Add resource if the product has resources.
+		if ( method_exists( $product, 'get_has_resources' ) && $product->get_has_resources() ) {
+			$resource_ids = $product->get_resource_ids();
+			if ( ! empty( $resource_ids ) ) {
+				$booking_data['resource_id'] = $resource_ids[ array_rand( $resource_ids ) ];
+			}
+		}
+
+		$dates = self::get_random_booking_dates( $product, $args['date-start'], $args['date-end'], $booking_data['resource_id'] ?? 0 );
+
+		if ( ! $dates ) {
+			return null;
+		}
+
+		$booking_data['start_date'] = $dates['start'];
+		$booking_data['end_date']   = $dates['end'];
+
+		return $booking_data;
+	}
+
+	/**
+	 * Pick a random booking slot that lines up with the product's blocks.
+	 *
+	 * @param \WC_Product_Booking $product     The bookable product.
+	 * @param string              $date_start  Lower bound date string (Y-m-d).
+	 * @param string              $date_end    Upper bound date string (Y-m-d).
+	 * @param int                 $resource_id The resource to book, or 0.
+	 *
+	 * @return array|null Array with 'start' and 'end' as timestamps, or null if the product has no block on the random day.
+	 */
+	private static function get_random_booking_dates( $product, $date_start, $date_end, $resource_id = 0 ) {
 		$start_bound = strtotime( $date_start );
 		$end_bound   = strtotime( $date_end );
 
@@ -301,38 +336,34 @@ class Booking extends Generator {
 		// Treat date-end as inclusive of the full day so random day selection can land on that date.
 		$end_bound += DAY_IN_SECONDS - 1;
 
-		$duration_unit = $product->get_duration_unit();
-		$duration      = max( 1, $product->get_duration() );
+		$day = strtotime( 'midnight', wp_rand( $start_bound, $end_bound ) );
 
-		if ( 'day' === $duration_unit || 'month' === $duration_unit ) {
-			// For day-based bookings, pick a random day.
-			$start_timestamp = wp_rand( $start_bound, $end_bound );
-			// Normalize to beginning of day.
-			$start_timestamp = strtotime( 'midnight', $start_timestamp );
+		// Let Bookings lay out the day's blocks from the product's duration, first block time and availability rules, past ones included.
+		$blocks = array_keys( $product->get_blocks_in_range( $day, $day + DAY_IN_SECONDS - 1, array(), $resource_id, array(), true ) );
 
-			if ( 'month' === $duration_unit ) {
-				$end_timestamp = strtotime( '+' . $duration . ' months', $start_timestamp );
-			} else {
-				$end_timestamp = strtotime( '+' . $duration . ' days', $start_timestamp );
+		// Prefer blocks that start within business hours, 8 AM to 6 PM.
+		$business_blocks = array_filter(
+			$blocks,
+			function ( $block ) {
+				$hour = (int) gmdate( 'G', $block );
+				return $hour >= 8 && $hour < 18;
 			}
-		} else {
-			// For hour/minute-based bookings, pick a random day and time within business hours.
-			$random_day      = wp_rand( $start_bound, $end_bound );
-			$day_start       = strtotime( 'midnight', $random_day );
-			$hour            = wp_rand( 8, 17 ); // 8 AM to 5 PM.
-			$minute          = self::$faker->randomElement( array( 0, 15, 30, 45 ) );
-			$start_timestamp = $day_start + ( $hour * HOUR_IN_SECONDS ) + ( $minute * MINUTE_IN_SECONDS );
+		);
 
-			if ( 'minute' === $duration_unit ) {
-				$end_timestamp = $start_timestamp + ( $duration * MINUTE_IN_SECONDS );
-			} else {
-				$end_timestamp = $start_timestamp + ( $duration * HOUR_IN_SECONDS );
-			}
+		if ( $business_blocks ) {
+			$blocks = $business_blocks;
 		}
+
+		if ( ! $blocks ) {
+			return null;
+		}
+
+		$start_timestamp = $blocks[ array_rand( $blocks ) ];
+		$duration        = max( 1, $product->get_duration() );
 
 		return array(
 			'start' => $start_timestamp,
-			'end'   => $end_timestamp,
+			'end'   => strtotime( "+{$duration} {$product->get_duration_unit()}", $start_timestamp ),
 		);
 	}
 
