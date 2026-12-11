@@ -361,7 +361,7 @@ class Booking extends Generator {
 		$day = strtotime( 'midnight', wp_rand( $start_bound, $end_bound ) );
 
 		// Let Bookings lay out the day's blocks from the product's duration, first block time and availability rules.
-		// From today on, it also leaves out blocks that have started or fall outside the product's booking window.
+		// From today on, it also leaves out hour and minute blocks that have started or fall outside the product's booking window.
 		$blocks = array_keys( $product->get_blocks_in_range( $day, $day + DAY_IN_SECONDS - 1, array(), $resource_id, array(), $day < self::get_today() ) );
 
 		// A month block starts on the 1st, which can fall before the range.
