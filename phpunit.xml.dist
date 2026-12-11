@@ -17,8 +17,5 @@
 		<include>
 			<directory suffix=".php">./includes</directory>
 		</include>
-		<exclude>
-			<directory suffix=".php">./includes/CLI.php</directory>
-		</exclude>
 	</coverage>
 </phpunit>

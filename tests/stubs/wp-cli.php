@@ -27,12 +27,18 @@ namespace {
 			self::$stdout[] = $message;
 		}
 
+		public static function log( $message ) {
+			self::line( $message );
+		}
+
 		public static function success( $message ) {
 			self::line( 'Success: ' . $message );
 		}
 
-		// The real warning is written to stderr.
+		// The real warnings and debug messages are written to stderr.
 		public static function warning( $message ) {}
+
+		public static function debug( $message, $group = false ) {}
 
 		public static function error( $message ) {
 			throw new \WP_CLI\ExitException( esc_html( is_wp_error( $message ) ? $message->get_error_message() : $message ) );

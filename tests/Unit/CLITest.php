@@ -27,7 +27,7 @@ class CLITest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Data provider with commands whose text output has more than one line.
+	 * Data provider with a run of each command that works without WooCommerce Bookings.
 	 *
 	 * @return array[]
 	 */
@@ -37,6 +37,8 @@ class CLITest extends WP_UnitTestCase {
 			'products'            => array( 'products', array( 1 ), array( 'type' => 'simple' ) ),
 			// The order generator warns when it has to create coupons.
 			'orders with coupons' => array( 'orders', array( 2 ), array( 'coupon-ratio' => 1 ) ),
+			'customers'           => array( 'customers', array( 1 ), array() ),
+			'coupons'             => array( 'coupons', array( 1 ), array() ),
 			// Takes the taxonomy as a positional argument.
 			'terms'               => array( 'terms', array( 'product_tag', 2 ), array() ),
 		);
@@ -84,6 +86,7 @@ class CLITest extends WP_UnitTestCase {
 
 		CLI::$command( $args, $assoc_args );
 
+		$this->assertSame( 'products' === $command, in_array( 'Initializing...', WP_CLI::$stdout, true ) );
 		$this->assertContains( "Generating {$command}", WP_CLI::$stdout );
 		$this->assertMatchesRegularExpression( "/^Success: {$amount} {$command} generated in [\d.]+ seconds$/", end( WP_CLI::$stdout ) );
 	}
@@ -94,7 +97,10 @@ class CLITest extends WP_UnitTestCase {
 	public function test_terms_uses_taxonomy_argument() {
 		CLI::terms( array( 'product_tag', 2 ), array( 'format' => 'json' ) );
 
-		foreach ( json_decode( WP_CLI::$stdout[0], true )['ids'] as $term_id ) {
+		$term_ids = json_decode( WP_CLI::$stdout[0], true )['ids'];
+
+		$this->assertCount( 2, $term_ids );
+		foreach ( $term_ids as $term_id ) {
 			$this->assertSame( 'product_tag', get_term( $term_id )->taxonomy );
 		}
 	}
