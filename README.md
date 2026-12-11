@@ -2,7 +2,7 @@
 
 Generate realistic WooCommerce products, orders, customers, coupons, taxonomy terms, and bookings for development, testing, and demos.
 
-WP-CLI is the primary interface. A limited WP Admin UI is also available at Dashboard > Tools > WooCommerce Smooth Generator.
+WP-CLI is the primary interface. A limited WP Admin UI is also available at Tools > Smooth Generator.
 
 ## Installation
 
@@ -362,7 +362,7 @@ Found a bug or want a feature? [Open an issue](https://github.com/woocommerce/wc
 
 ### Development setup
 
-Requires Node.js v16 and Composer v2+.
+Requires Node.js v22 and Composer v2+.
 
 ```bash
 npm run setup

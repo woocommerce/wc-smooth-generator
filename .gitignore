@@ -15,3 +15,7 @@ phpcs.xml
 
 # PHP xdebug
 .vscode/launch.json
+
+# Local agent state
+.claude/settings.local.json
+.claude/worktrees/
