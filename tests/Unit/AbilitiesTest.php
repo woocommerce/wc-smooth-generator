@@ -120,7 +120,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test that input properties reach the generator under its hyphenated arg names, and false booleans with their meaning intact.
+	 * Test that input properties reach the generator under its hyphenated arg names, and falsy values with their meaning intact.
 	 */
 	public function test_execute_passes_args_to_generator() {
 		Product::batch( 2, array( 'type' => 'simple' ) );
@@ -131,6 +131,8 @@ class AbilitiesTest extends WP_UnitTestCase {
 				'status'                 => 'on-hold',
 				'date_start'             => '2026-03-01',
 				'date_end'               => '2026-03-02',
+				'coupons'                => true,
+				'coupon_ratio'           => 0,
 				'skip_order_attribution' => false,
 			)
 		);
@@ -140,6 +142,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 			$order = wc_get_order( $order_id );
 			$this->assertSame( 'on-hold', $order->get_status() );
 			$this->assertContains( $order->get_date_created()->date( 'Y-m-d' ), array( '2026-03-01', '2026-03-02' ) );
+			$this->assertSame( array(), $order->get_coupon_codes() );
 			$this->assertNotEmpty( $order->get_meta( '_wc_order_attribution_source_type' ) );
 		}
 	}
@@ -199,13 +202,13 @@ class AbilitiesTest extends WP_UnitTestCase {
 	 */
 	public static function provide_invalid_input() {
 		return array(
-			'amount over the batch size' => array( 'coupons', array( 'amount' => Generator::MAX_BATCH_SIZE + 1 ) ),
-			'amount of zero'             => array( 'coupons', array( 'amount' => 0 ) ),
-			'arg name with hyphens'      => array( 'orders', array( 'coupon-ratio' => 0.5 ) ),
-			'unknown option'             => array( 'coupons', array( 'discount_type' => 'fixed_product' ) ),
-			'malformed date'             => array( 'orders', array( 'date_start' => 'yesterday' ) ),
-			'ratio over 1'               => array( 'orders', array( 'coupon_ratio' => 50 ) ),
-			'missing taxonomy'           => array( 'terms', array( 'amount' => 1 ) ),
+			'amount over the batch size' => array( 'coupons', array( 'amount' => Generator::MAX_BATCH_SIZE + 1 ), 'input[amount]' ),
+			'amount of zero'             => array( 'coupons', array( 'amount' => 0 ), 'input[amount]' ),
+			'arg name with hyphens'      => array( 'orders', array( 'coupon-ratio' => 0.5 ), 'coupon-ratio is not a valid property' ),
+			'unknown option'             => array( 'coupons', array( 'discount_type' => 'fixed_product' ), 'input[discount_type]' ),
+			'malformed date'             => array( 'orders', array( 'date_start' => 'yesterday' ), 'input[date_start]' ),
+			'ratio over 1'               => array( 'orders', array( 'coupon_ratio' => 50 ), 'input[coupon_ratio]' ),
+			'missing taxonomy'           => array( 'terms', array( 'amount' => 1 ), 'taxonomy is a required property' ),
 		);
 	}
 
@@ -214,10 +217,11 @@ class AbilitiesTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider provide_invalid_input
 	 *
-	 * @param string $slug  The slug identifier of the generator.
-	 * @param array  $input The ability input.
+	 * @param string $slug   The slug identifier of the generator.
+	 * @param array  $input  The ability input.
+	 * @param string $reason The part of the error message that names the rejected property.
 	 */
-	public function test_execute_rejects_invalid_input( string $slug, array $input ) {
+	public function test_execute_rejects_invalid_input( string $slug, array $input, string $reason ) {
 		Product::batch( 1, array( 'type' => 'simple' ) );
 		$orders_before = wc_get_orders( array( 'return' => 'ids' ) );
 
@@ -225,6 +229,7 @@ class AbilitiesTest extends WP_UnitTestCase {
 
 		$this->assertWPError( $result );
 		$this->assertSame( 'ability_invalid_input', $result->get_error_code() );
+		$this->assertStringContainsString( $reason, $result->get_error_message() );
 		$this->assertSame( 0, $this->count_coupons() );
 		$this->assertSame( $orders_before, wc_get_orders( array( 'return' => 'ids' ) ) );
 	}
