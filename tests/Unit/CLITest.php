@@ -57,6 +57,8 @@ class CLITest extends WP_UnitTestCase {
 		Product::batch( 1, array( 'type' => 'simple' ) );
 		$amount = end( $args );
 
+		$this->expectOutputString( '' );
+
 		CLI::$command( $args, $assoc_args + array( 'format' => 'json' ) );
 
 		$this->assertCount( 1, WP_CLI::$stdout );
