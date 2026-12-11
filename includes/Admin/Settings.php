@@ -275,7 +275,8 @@ class Settings {
 						$progress.prop( 'value', created );
 						if ( created < max ) {
 							$progress.parent().append( '⚠️' );
-							$progress.siblings( 'label' ).first().append( ' Stopped after ' + created + '. See WooCommerce > Status > Logs.' );
+							// Only a job that stopped on its own logs why; a canceled one leaves no final count.
+							$progress.siblings( 'label' ).first().append( ' Stopped after ' + created + '.' + ( result ? ' See WooCommerce > Status > Logs.' : '' ) );
 						} else {
 							$progress.parent().append( '✅' );
 							$progress.siblings( 'label' ).first().append( ' Done!' );
