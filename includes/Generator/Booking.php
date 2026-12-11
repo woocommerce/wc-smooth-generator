@@ -311,9 +311,9 @@ class Booking extends Generator {
 	}
 
 	/**
-	 * Save a booking, checking availability through WooCommerce Bookings for slots from now on.
+	 * Save a booking, checking availability through WooCommerce Bookings for slots from today on.
 	 *
-	 * Bookings never finds a past slot available, so a past booking is saved without the check,
+	 * Bookings never finds a day before today available, so a past booking is saved without the check,
 	 * the way a booking can be moved into the past in wp-admin.
 	 *
 	 * @param array  $booking_data Booking data, as built by get_random_booking_data().
@@ -322,8 +322,7 @@ class Booking extends Generator {
 	 * @return \WC_Booking|false The booking, or false if the slot isn't available.
 	 */
 	private static function create_booking( array $booking_data, $status ) {
-		// Bookings stores times as timestamps of the site's local time.
-		if ( $booking_data['start_date'] >= current_time( 'timestamp' ) ) { // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
+		if ( $booking_data['start_date'] >= self::get_today() ) {
 			return create_wc_booking( $booking_data['product_id'], $booking_data, $status, true );
 		}
 
@@ -360,8 +359,9 @@ class Booking extends Generator {
 
 		$day = strtotime( 'midnight', wp_rand( $start_bound, $end_bound ) );
 
-		// Let Bookings lay out the day's blocks from the product's duration, first block time and availability rules, past ones included.
-		$blocks = array_keys( $product->get_blocks_in_range( $day, $day + DAY_IN_SECONDS - 1, array(), $resource_id, array(), true ) );
+		// Let Bookings lay out the day's blocks from the product's duration, first block time and availability rules.
+		// From today on, it also leaves out blocks that have started or fall outside the product's booking window.
+		$blocks = array_keys( $product->get_blocks_in_range( $day, $day + DAY_IN_SECONDS - 1, array(), $resource_id, array(), $day < self::get_today() ) );
 
 		// Prefer blocks that start within business hours, 8 AM to 6 PM.
 		$business_blocks = array_filter(
@@ -387,6 +387,15 @@ class Booking extends Generator {
 			'start' => $start_timestamp,
 			'end'   => strtotime( "+{$duration} {$product->get_duration_unit()}", $start_timestamp ),
 		);
+	}
+
+	/**
+	 * Get the start of today, as a timestamp of the site's local time like the ones Bookings stores.
+	 *
+	 * @return int
+	 */
+	private static function get_today() {
+		return strtotime( 'midnight', current_time( 'timestamp' ) ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
 	}
 
 	/**
