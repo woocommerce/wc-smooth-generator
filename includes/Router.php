@@ -55,6 +55,14 @@ class Router {
 			return $generator;
 		}
 
+		// The term generator takes the taxonomy as a separate positional argument.
+		if ( Generator\Term::class === $generator ) {
+			$taxonomy = $args['taxonomy'] ?? 'product_cat';
+			unset( $args['taxonomy'] );
+
+			return $generator::batch( $amount, $taxonomy, $args );
+		}
+
 		return $generator::batch( $amount, $args );
 	}
 }
