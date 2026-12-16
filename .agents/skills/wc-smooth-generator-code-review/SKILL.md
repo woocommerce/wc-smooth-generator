@@ -45,10 +45,12 @@ wp wc generate orders 100 --status=completed --refund-ratio=0.3    # exactly 30 
 - [ ] Code paths that touch WooCommerce Bookings classes are guarded by `Booking::is_bookings_active()` or `Booking::is_bookings_experimental_active()`.
 - [ ] The plugin still loads and the test suite still passes without WooCommerce Bookings installed.
 
-## CLI and admin UI
+## CLI, abilities, and admin UI
 
 - [ ] New or changed options are declared in the `WP_CLI::add_command()` synopsis in `includes/CLI.php`, with matching defaults.
 - [ ] New generators are registered in `Router::GENERATORS`.
+- [ ] New or changed options are also in `Abilities::get_generators()`, under the name of the CLI option. Ability input uses the same name with underscores.
+- [ ] The abilities keep their permission check (`Abilities::can_generate()`).
 - [ ] With `--format=json`, stdout holds only the JSON document. Generators and handlers print nothing else there.
 - [ ] Admin form handlers keep their nonce check (`check_admin_referer`) and sanitize input.
 
