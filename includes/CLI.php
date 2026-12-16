@@ -108,10 +108,10 @@ class CLI extends WP_CLI_Command {
 	public static function bookings( $args, $assoc_args ) {
 		list( $amount ) = $args;
 
-		// Convert --no-orders flag to with-orders arg.
-		if ( ! empty( $assoc_args['no-orders'] ) ) {
-			$assoc_args['with-orders'] = false;
-			unset( $assoc_args['no-orders'] );
+		// WP-CLI reads --no-orders as orders=false, so the flag is declared as "orders".
+		if ( isset( $assoc_args['orders'] ) ) {
+			$assoc_args['with-orders'] = $assoc_args['orders'];
+			unset( $assoc_args['orders'] );
 		}
 
 		self::generate( 'bookings', absint( $amount ), $assoc_args );
@@ -310,9 +310,9 @@ WP_CLI::add_command( 'wc generate bookings', array( 'WC\SmoothGenerator\CLI', 'b
 			'optional'    => true,
 		),
 		array(
-			'name'        => 'no-orders',
+			'name'        => 'orders',
 			'type'        => 'flag',
-			'description' => 'Skip creating associated WooCommerce orders.',
+			'description' => 'Create associated WooCommerce orders. On by default; pass --no-orders to skip them.',
 			'optional'    => true,
 		),
 		CLI::FORMAT_SYNOPSIS,

@@ -267,9 +267,19 @@ class Settings {
 							$progress.prop( 'value', value );
 						}
 					} else if ( 'complete' === data.smoothgenerator_async_job_progress && $progress.is( ':visible' ) ) {
-						$progress.prop( 'value', $progress.prop( 'max' ) );
-						$progress.parent().append( '✅' );
-						$progress.siblings( 'label' ).first().append( ' Done!' );
+						const max     = parseInt( $progress.prop( 'max' ) );
+						const result  = data.smoothgenerator_async_job_result;
+						// Without a final count, the job ended some other way, like repeated errors: keep what the bar shows.
+						const created = result ? parseInt( result.processed ) : parseInt( $progress.prop( 'value' ) ) || 0;
+
+						$progress.prop( 'value', created );
+						if ( created < max ) {
+							$progress.parent().append( '⚠️' );
+							$progress.siblings( 'label' ).first().append( ' Stopped after ' + created + '. See WooCommerce > Status > Logs.' );
+						} else {
+							$progress.parent().append( '✅' );
+							$progress.siblings( 'label' ).first().append( ' Done!' );
+						}
 						$controls.add( $cancel ).prop( 'disabled', function ( i, val ) {
 							return ! val;
 						} );
@@ -303,6 +313,7 @@ class Settings {
 			$response['smoothgenerator_ping_cron']          = site_url( 'wp-cron.php' );
 		} else {
 			$response['smoothgenerator_async_job_progress'] = 'complete';
+			$response['smoothgenerator_async_job_result']   = get_transient( BatchProcessor::RESULT_TRANSIENT_KEY );
 		}
 
 		return $response;

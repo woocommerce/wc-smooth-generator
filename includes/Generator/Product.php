@@ -812,7 +812,7 @@ class Product extends Generator {
 			$resource->set_qty( self::$faker->numberBetween( 1, 5 ) );
 			$resource->save();
 
-			$product->add_resource( $resource );
+			$product->add_resource_id( $resource->get_id() );
 
 			// Resource costs are stored at the product level, not on the resource object.
 			$base_costs[ $resource->get_id() ]  = 0;

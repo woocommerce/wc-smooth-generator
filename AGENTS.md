@@ -48,6 +48,8 @@ npm run build                              # release zip; removes dev dependenci
 - **JSON output.** With `--format=json`, stdout holds only the JSON document that `Router::generate()` returns. Anything a generator reports goes to stderr (`WP_CLI::warning()`, `WP_CLI::debug()`), never to stdout (`WP_CLI::log()`, `WP_CLI::line()`).
 - **HPOS.** Create and update orders through WooCommerce CRUD objects (`new \WC_Order()`, `$order->add_meta_data()`, `$order->save()`), never through post or postmeta functions.
 - **Bookings are optional.** The bookings generator and the `booking` product type require WooCommerce Bookings (`Booking::is_bookings_active()`). `bookable-service` and `bookable-event` also need `WC_BOOKINGS_EXPERIMENTAL_ENABLED`. Guard new Bookings code the same way: CI runs without the extension.
+- **Booking slots.** `Booking::generate()` takes slots from `WC_Product_Booking::get_blocks_in_range()` and tries up to `Booking::MAX_SLOT_ATTEMPTS` of them before it returns `false`. Slots from today on are booked through `create_wc_booking( ..., true )`, which checks availability. Slots on earlier days are saved without a check, because Bookings finds no day before today available. Day and month bookings are all-day bookings that end a second before the next block, as in the Bookings booking form.
+- **Admin job progress.** `BatchProcessor::process_batch()` counts only the truthy entries of a batch result. Objects that failed stay pending for the next batch. `BatchProcessor::MAX_EMPTY_BATCHES` batches in a row that create nothing end the job, so a job cannot run forever, and the final counts stay in a transient for the progress bar.
 
 ## Adding a generator or option
 

@@ -4,6 +4,8 @@ Generate realistic WooCommerce products, orders, customers, coupons, taxonomy te
 
 WP-CLI is the primary interface. A limited WP Admin UI is also available at Tools > Smooth Generator.
 
+The admin UI generates in the background, in batches. Its progress bar counts only the objects that were created. Objects that could not be created, like bookings without an available slot, are tried again in the next batch. After three batches in a row create nothing, the job stops, the page says how many objects were created, and a warning is logged under the `wc-smooth-generator` source in WooCommerce > Status > Logs.
+
 ## Installation
 
 **From GitHub releases (recommended):**
@@ -119,6 +121,8 @@ wp wc generate bookings 30 --no-orders
 | `--product-id=<id>` | Use a specific bookable product for all bookings |
 | `--no-orders` | Skip creating associated WooCommerce orders (orders are created by default) |
 
+Each booking gets a slot from the product's own blocks (duration, first block time, and availability rules), preferably one that starts between 8 AM and 6 PM. Products booked by the day or month get all-day bookings. Slots from today on go through the availability check of WooCommerce Bookings. When a slot is not available, the generator tries up to 10 random slots before it skips that booking, so a fully booked product can get fewer bookings than requested; the `generated` count of the [JSON output](#json-output) says how many were created. Bookings on days before today are saved without the availability check, which WooCommerce Bookings only runs from today on, so past bookings can overlap.
+
 ### Customers
 
 ```bash
@@ -199,7 +203,7 @@ $order = Generator\Order::generate( true, [ 'status' => 'completed' ] );
 // Generate and save a customer (returns WC_Customer or WP_Error).
 $customer = Generator\Customer::generate( true, [ 'country' => 'US', 'type' => 'person' ] );
 
-// Generate and save a booking (returns booking ID or WP_Error). Requires WooCommerce Bookings.
+// Generate and save a booking (returns booking ID, false when no available slot was found, or WP_Error). Requires WooCommerce Bookings.
 $booking_id = Generator\Booking::generate( true, [ 'status' => 'confirmed' ] );
 
 // Generate and save a bookable product (returns WC_Product_Booking or WP_Error). Requires WooCommerce Bookings.
@@ -241,7 +245,7 @@ $order_ids = Generator\Order::batch( 100, [
     'refund-ratio' => '0.2',
 ] );
 
-// Generate 20 bookings with associated orders.
+// Generate 20 bookings with associated orders. The result holds false for each booking that found no available slot.
 $booking_ids = Generator\Booking::batch( 20, [
     'date-start'  => '2026-04-01',
     'date-end'    => '2026-06-30',
@@ -331,7 +335,7 @@ Requires the [WooCommerce Bookings](https://woocommerce.com/products/woocommerce
 
 - Checks for WooCommerce Bookings dependency before proceeding
 - Returns a clear error if no bookable products exist (create them first with `wp wc generate products --type=booking`)
-- Random booking dates within a configurable range
+- Slots from the product's own blocks within a configurable date range, checked for availability from today on
 - Weighted status distribution: paid (35%), confirmed (25%), complete (20%), unpaid (10%), pending-confirmation (5%), cancelled (5%)
 - Person counts based on product configuration
 - Resource assignment from product's available resources

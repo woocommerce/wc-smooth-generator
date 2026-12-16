@@ -44,6 +44,13 @@ class AsyncJob {
 	public int $pending = 0;
 
 	/**
+	 * The number of batches in a row that generated nothing.
+	 *
+	 * @var int
+	 */
+	public $empty_batches = 0;
+
+	/**
 	 * AsyncJob class.
 	 *
 	 * @param array $data

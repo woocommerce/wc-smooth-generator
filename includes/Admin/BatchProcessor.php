@@ -18,6 +18,16 @@ class BatchProcessor implements BatchProcessorInterface {
 	const OPTION_KEY = 'smoothgenerator_async_job';
 
 	/**
+	 * The number of batches in a row that may generate nothing before the job ends.
+	 */
+	const MAX_EMPTY_BATCHES = 3;
+
+	/**
+	 * The key of the transient that keeps the final state of the last finished job for the admin screen.
+	 */
+	const RESULT_TRANSIENT_KEY = 'smoothgenerator_async_job_result';
+
+	/**
 	 * Get the state of the current job.
 	 *
 	 * @return ?AsyncJob Null if there is no current job.
@@ -60,6 +70,7 @@ class BatchProcessor implements BatchProcessorInterface {
 		) );
 
 		update_option( self::OPTION_KEY, $job, false );
+		delete_transient( self::RESULT_TRANSIENT_KEY );
 
 		wc_get_container()->get( BatchProcessingController::class )->enqueue_processor( self::class );
 
@@ -68,6 +79,9 @@ class BatchProcessor implements BatchProcessorInterface {
 
 	/**
 	 * Update the state of the current job.
+	 *
+	 * A job ends early after MAX_EMPTY_BATCHES batches in a row that generated nothing,
+	 * since retrying would most likely fail the same way.
 	 *
 	 * @param int $processed The amount to change the state values by.
 	 *
@@ -83,10 +97,31 @@ class BatchProcessor implements BatchProcessorInterface {
 			);
 		}
 
-		$current_job->processed += $processed;
-		$current_job->pending    = max( $current_job->pending - $processed, 0 );
+		$current_job->processed    += $processed;
+		$current_job->pending       = max( $current_job->pending - $processed, 0 );
+		$current_job->empty_batches = $processed ? 0 : $current_job->empty_batches + 1;
+
+		if ( $current_job->pending && $current_job->empty_batches >= self::MAX_EMPTY_BATCHES ) {
+			wc_get_logger()->warning(
+				sprintf(
+					'Stopped generating %1$s after %2$d of %3$d: %4$d batches in a row generated nothing.',
+					$current_job->generator_slug,
+					$current_job->processed,
+					$current_job->amount,
+					$current_job->empty_batches
+				),
+				array( 'source' => 'wc-smooth-generator' )
+			);
+
+			$current_job->pending = 0;
+		}
 
 		update_option( self::OPTION_KEY, $current_job, false );
+
+		// The job is removed once nothing is pending, so keep its final counts for the progress bar.
+		if ( ! $current_job->pending ) {
+			set_transient( self::RESULT_TRANSIENT_KEY, $current_job, HOUR_IN_SECONDS );
+		}
 
 		return $current_job;
 	}
@@ -200,7 +235,9 @@ class BatchProcessor implements BatchProcessorInterface {
 			throw new \Exception( $result->get_error_message() );
 		}
 
-		self::update_current_job( count( $result ) );
+		// Count only what was created: the bookings generator returns false for a booking without an available slot.
+		// Anything that failed stays pending for the next batch.
+		self::update_current_job( count( array_filter( $result ) ) );
 	}
 
 	/**
